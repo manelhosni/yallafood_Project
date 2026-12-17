@@ -1,10 +1,15 @@
 package com.yallafood.menuservice.controller;
 
+import com.yallafood.menuservice.client.RestaurantClient;
+import com.yallafood.menuservice.dto.RestaurantResponse;
+import com.yallafood.menuservice.messaging.MenuEventPublisher;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -15,8 +20,16 @@ import java.util.Map;
 @RequestMapping("/menus")
 public class MenuController {
 
+    private final RestaurantClient restaurantClient;
+    private final MenuEventPublisher eventPublisher;
+
     @Value("${server.port}")
     private String port;
+
+    public MenuController(RestaurantClient restaurantClient, MenuEventPublisher eventPublisher) {
+        this.restaurantClient = restaurantClient;
+        this.eventPublisher = eventPublisher;
+    }
 
     @GetMapping("/test")
     public String tester() {
@@ -49,13 +62,14 @@ public class MenuController {
         Map<String, Object> menu = menus.stream()
                 .filter(m -> m.get("id").equals(id))
                 .findFirst()
-                .orElse(null);
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Menu non trouvé avec l'id : " + id));
 
-        if (menu != null) {
-            response.put("menu", menu);
-        } else {
-            response.put("error", "Menu non trouvé avec l'id : " + id);
-        }
+        Integer restaurantId = Math.toIntExact((Long) menu.get("restaurantId"));
+        RestaurantResponse restaurant = restaurantClient.findById(restaurantId);
+        menu.put("restaurant", restaurant);
+        response.put("menu", menu);
+        eventPublisher.publishViewed((Long) menu.get("id"), (String) menu.get("nom"));
         return response;
     }
 

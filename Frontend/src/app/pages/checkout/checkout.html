@@ -1,0 +1,118 @@
+<section class="yf-hero2">
+  <div class="container text-center" data-aos="fade-up">
+    <h1 class="htitle" style="font-size:2.8rem">Finaliser ma <span class="hl">commande</span></h1>
+    <p class="hdesc mx-auto">Dites-nous où vous livrer, on fait le reste.</p>
+  </div>
+</section>
+<section class="py-5">
+  <div class="container">
+    @if (!cart.cart()?.items?.length && !submittedOrderId()) {
+      <div id="empty" class="yf-card text-center">
+        <h4>Votre panier est vide 🛵</h4>
+        <a class="btn-red mt-3" routerLink="/restaurants">Voir les restaurants</a>
+      </div>
+    } @else {
+      <form id="form" class="row g-4" (ngSubmit)="onSubmit()">
+        <div class="col-lg-7">
+          <div class="yf-card">
+            <h4 class="mb-3">
+              <i class="fas fa-location-dot text-danger"></i> Informations de livraison
+            </h4>
+            <div class="row">
+              <div class="col-md-6">
+                <div class="fi">
+                  <input id="c-n" name="name" type="text" placeholder=" " required [(ngModel)]="name" />
+                  <label for="c-n">Nom complet</label>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="fi">
+                  <input id="c-t" name="phone" type="tel" placeholder=" " required [(ngModel)]="phone" />
+                  <label for="c-t">Téléphone</label>
+                </div>
+              </div>
+            </div>
+            <div class="fi">
+              <input id="c-a" name="address" type="text" placeholder=" " required [(ngModel)]="address" />
+              <label for="c-a">Adresse de livraison</label>
+            </div>
+            <div class="row">
+              <div class="col-md-6">
+                <div class="fi">
+                  <input id="c-v" name="city" type="text" placeholder=" " required [(ngModel)]="city" />
+                  <label for="c-v">Ville</label>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="fi">
+                  <input id="c-h" name="floor" type="text" placeholder=" " [(ngModel)]="floor" />
+                  <label for="c-h">Étage / code porte (optionnel)</label>
+                </div>
+              </div>
+            </div>
+            <div class="fi">
+              <input id="c-x" name="notes" type="text" placeholder=" " [(ngModel)]="notes" />
+              <label for="c-x">Instructions pour le livreur</label>
+            </div>
+            <h5 class="mt-2 mb-3">Mode de paiement</h5>
+            <div class="row g-2">
+              @for (m of paymentMethods; track m.label) {
+                <div class="col-4">
+                  <div
+                    class="pay"
+                    [class.on]="paymentMethod() === m.label"
+                    (click)="selectPayment(m.label)"
+                  >
+                    <i [class]="m.icon"></i><br />
+                    <small><b>{{ m.label }}</b></small>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-5">
+          <div class="yf-card cart">
+            <h4><i class="fas fa-bag-shopping text-danger"></i> Récapitulatif</h4>
+            <small id="rn" class="text-muted">{{ cart.cart()?.r }}</small>
+            <ul class="list-unstyled my-3" id="ln">
+              @for (item of cart.cart()?.items ?? []; track item.n; let i = $index) {
+                <li
+                  class="d-flex justify-content-between align-items-center py-2"
+                  style="border-bottom:1px dashed #f1d9bd"
+                >
+                  <span>{{ item.n }}</span>
+                  <span>
+                    <button type="button" class="qb" (click)="changeQty(i, -1)">−</button>
+                    <b class="mx-1">{{ item.q }}</b>
+                    <button type="button" class="qb" (click)="changeQty(i, 1)">+</button>
+                  </span>
+                  <b>{{ (item.p * item.q).toFixed(1) }}</b>
+                </li>
+              }
+            </ul>
+            <div class="d-flex justify-content-between">
+              <span>Sous-total</span>
+              <span id="st">{{ cart.subtotal().toFixed(1) }} DT</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+              <span>Livraison</span>
+              <span>3 DT</span>
+            </div>
+            <div class="d-flex justify-content-between mb-3">
+              <b>Total</b>
+              <b class="text-danger" id="tt">{{ (cart.subtotal() + 3).toFixed(1) }} DT</b>
+            </div>
+            <button type="submit" class="btn-red w-100 justify-content-center" [disabled]="!!submittedOrderId()">
+              @if (submittedOrderId()) {
+                Commande {{ submittedOrderId() }} envoyée ✔
+              } @else {
+                Confirmer la commande <i class="fas fa-check"></i>
+              }
+            </button>
+          </div>
+        </div>
+      </form>
+    }
+  </div>
+</section>

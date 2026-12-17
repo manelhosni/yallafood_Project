@@ -1,0 +1,26 @@
+<section class="yf-hero2">
+  <div class="container text-center" data-aos="fade-up">
+    <h1 class="htitle" style="font-size:2.8rem">Suivi de <span class="hl">commande</span></h1>
+    <p class="hdesc mx-auto">
+      Commande #{{ orderId() }} · arrivée estimée dans <b id="eta">{{ etaText() }}</b>
+    </p>
+  </div>
+</section>
+<section class="py-5">
+  <div class="container">
+    <div class="yf-card" id="track">
+      <div class="track">
+        <div class="line"></div>
+        <div class="fill" [style.width]="fillWidth()"></div>
+        <img class="mini" src="img/rider.png" alt="" [style.left]="riderLeft()" />
+      </div>
+      <div class="stp">
+        @for (step of steps; track step.label; let i = $index) {
+          <div [class.on]="i <= currentStep()">
+            <i [class]="step.icon"></i>{{ step.label }}
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</section>
