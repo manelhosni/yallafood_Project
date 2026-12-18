@@ -1,0 +1,88 @@
+<section class="yf-hero2" style="padding:40px 0">
+  <div class="container">
+    <a routerLink="/restaurants"><i class="fas fa-arrow-left"></i> Restaurants</a>
+    <h1 class="htitle mt-2" id="rn" style="font-size:2.5rem">{{ restaurant().name }}</h1>
+    <span class="yf-chip" id="rc">{{ restaurant().cuisine }}</span>
+    <span class="yf-chip hot ms-1" id="rr"><i class="fas fa-star"></i> {{ restaurant().rating }}</span>
+    <span class="yf-chip ok ms-1" id="rt">{{ restaurant().deliveryTime }}</span>
+  </div>
+</section>
+<section class="py-4">
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-lg-8">
+        <div id="cats" class="mb-3">
+          @for (cat of categories(); track cat) {
+            <button
+              type="button"
+              class="cat"
+              [class.on]="activeCategory() === cat"
+              (click)="selectCategory(cat)"
+            >{{ cat }}</button>
+          }
+        </div>
+        <div class="row g-3" id="dishes">
+          @for (entry of visibleDishes(); track entry.index) {
+            <div class="col-sm-6">
+              <div class="yf-card dish tilt" yfTilt>
+                <img [src]="'img/menu/' + entry.dish.imageIndex + '.jpg'" [alt]="entry.dish.name" />
+                <span class="yf-chip">{{ entry.dish.category }}</span>
+                <h5 class="mt-2">{{ entry.dish.name }}</h5>
+                <div class="d-flex justify-content-between align-items-center">
+                  <b class="text-danger">{{ entry.dish.price }} DT</b>
+                  <button
+                    type="button"
+                    class="btn-red"
+                    style="padding:8px 16px"
+                    (click)="addDish(entry.index)"
+                  >+</button>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="yf-card cart" [class.shake]="shakeActive()">
+          <h4>
+            <i class="fas fa-bag-shopping text-danger"></i> Mon panier
+            <span class="yf-chip hot" id="cn" [class.bump]="bumpActive()">{{ totalCount() }}</span>
+          </h4>
+          <ul class="list-unstyled my-3" id="cl">
+            @if (cartEntries().length === 0) {
+              <li class="text-muted">Panier vide</li>
+            } @else {
+              @for (item of cartEntries(); track item.name) {
+                <li>
+                  <span>{{ item.qty }}× {{ item.name }}</span>
+                  <b>{{ item.lineTotal.toFixed(1) }}</b>
+                </li>
+              }
+            }
+          </ul>
+          <div class="d-flex justify-content-between mb-3">
+            <b>Total</b>
+            <b id="ct">{{ totalAmount().toFixed(1) }} DT</b>
+          </div>
+          <div class="d-flex gap-2">
+            <button
+              type="button"
+              class="btn-red"
+              id="clr"
+              style="background:var(--dark)"
+              (click)="clearCart()"
+            >
+              <i class="fas fa-trash"></i> Vider
+            </button>
+            <a
+              class="btn-red flex-fill justify-content-center"
+              id="go"
+              routerLink="/checkout"
+              (click)="goToCheckout($event)"
+            >Commander</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

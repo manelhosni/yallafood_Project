@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#fff6ec">
+    <title>YallaFood | Administration</title>
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar">
+        <a class="brand" href="/" aria-label="YallaFood administration">
+            <img class="brand-logo" th:src="@{/img/logo.png}" alt="YallaFood">
+            <span class="brand-mark">YF</span>
+            <small class="brand-caption">ESPACE ADMIN</small>
+        </a>
+
+        <div class="nav-label">MENU PRINCIPAL</div>
+        <nav class="navigation" aria-label="Navigation principale">
+            <a class="nav-item active" href="#overview"><span class="nav-icon">01</span>Vue d'ensemble</a>
+            <a class="nav-item" href="#restaurants"><span class="nav-icon">02</span>Restaurants</a>
+            <a class="nav-item" href="/menus"><span class="nav-icon">03</span>Menus & plats</a>
+            <a class="nav-item" href="#orders"><span class="nav-icon">04</span>Commandes<span class="nav-count">8</span></a>
+            <a class="nav-item" href="#deliveries"><span class="nav-icon">05</span>Livraisons</a>
+            <a class="nav-item" href="#notifications"><span class="nav-icon">06</span>Notifications</a>
+        </nav>
+
+        <div class="nav-label services-label">PLATEFORME</div>
+        <a class="nav-item" href="#services"><span class="nav-icon">07</span>Microservices</a>
+
+        <div class="sidebar-bottom">
+            <div class="help-card">
+                <span class="help-icon">?</span>
+                <strong>Besoin d'aide ?</strong>
+                <p>Consultez le centre d'assistance YallaFood.</p>
+                <a href="#help">Centre d'aide <span aria-hidden="true">→</span></a>
+            </div>
+            <div class="admin-profile">
+                <div class="avatar">AD</div>
+                <div><strong>Admin YallaFood</strong><small>Administrateur</small></div>
+                <span class="profile-more">···</span>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-content" id="overview">
+        <header class="topbar">
+            <div class="breadcrumb">YallaFood <span>/</span> Administration</div>
+            <div class="topbar-actions">
+                <span class="today">Mardi 15 décembre 2026</span>
+                <button class="icon-button" type="button" aria-label="Notifications">♧<i></i></button>
+                <div class="top-avatar">AD</div>
+            </div>
+        </header>
+
+        <section class="welcome-row">
+            <div>
+                <div class="eyebrow"><span></span> VOTRE ESPACE DE PILOTAGE</div>
+                <h1>Bonjour, Admin <span class="wave">!</span></h1>
+                <p>Voici ce qui se passe sur votre plateforme aujourd'hui.</p>
+            </div>
+            <button class="date-filter" type="button"><span>▦</span> 15 déc. 2026 <span class="chevron">⌄</span></button>
+        </section>
+
+        <div class="demo-banner">
+            <span class="demo-dot"></span>
+            Les indicateurs et commandes restent des exemples. Les restaurants et les menus, catégories et plats sont gérés via les microservices.
+        </div>
+
+        <section class="panel restaurants-panel" id="restaurateurs">
+            <div class="panel-heading restaurants-heading">
+                <div>
+                    <h2>Gestion des restaurateurs</h2>
+                    <p>Créer un restaurateur pour pouvoir ensuite lui rattacher un restaurant.</p>
+                </div>
+                <span class="restaurant-total" th:text="${restaurateurs.size()} + ' restaurateur(s)'">0 restaurateur(s)</span>
+            </div>
+
+            <div class="alert success-alert" role="status" th:if="${restaurateurSuccessMessage}" th:text="${restaurateurSuccessMessage}"></div>
+            <div class="alert error-alert" role="alert" th:if="${restaurateurError}" th:text="${restaurateurError}"></div>
+            <div class="alert error-alert" role="alert" th:if="${restaurantLoadError}" th:text="${restaurantLoadError}"></div>
+
+            <form class="restaurant-form"
+                  th:object="${restaurateurForm}"
+                  th:action="@{/restaurateurs}"
+                  method="post">
+                <div class="form-title">
+                    <h3>Ajouter un restaurateur</h3>
+                </div>
+                <div class="form-grid">
+                    <label class="form-field">
+                        <span>Nom</span>
+                        <input type="text" th:field="*{nom}" minlength="2" maxlength="100" pattern="[\p{L}][\p{L} '\u2019-]*" title="Lettres, espaces, apostrophes et tirets uniquement" placeholder="Ex. Ben Ali" required>
+                        <small class="field-error" th:if="${#fields.hasErrors('nom')}" th:errors="*{nom}"></small>
+                    </label>
+                    <label class="form-field">
+                        <span>Prénom</span>
+                        <input type="text" th:field="*{prenom}" minlength="2" maxlength="100" pattern="[\p{L}][\p{L} '\u2019-]*" title="Lettres, espaces, apostrophes et tirets uniquement" placeholder="Ex. Maryem" required>
+                        <small class="field-error" th:if="${#fields.hasErrors('prenom')}" th:errors="*{prenom}"></small>
+                    </label>
+                    <label class="form-field">
+                        <span>Adresse e-mail</span>
+                        <input type="email" th:field="*{email}" maxlength="255" placeholder="Ex. maryem@example.com" required>
+                        <small class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></small>
+                    </label>
+                    <label class="form-field">
+                        <span>Téléphone <small>(facultatif)</small></span>
+                        <input type="tel" th:field="*{telephone}" minlength="3" maxlength="30" pattern="(?:|(?=.*[0-9])[0-9+(). -]{3,30})" title="3 à 30 caractères, au moins un chiffre, et uniquement + ( ) . - et espaces" placeholder="Ex. 70 000 000">
+                        <small class="field-error" th:if="${#fields.hasErrors('telephone')}" th:errors="*{telephone}"></small>
+                    </label>
+                </div>
+                <button class="primary-button" type="submit">Ajouter le restaurateur</button>
+            </form>
+
+            <div class="table-wrap restaurant-table-wrap">
+                <table class="restaurant-table">
+                    <thead>
+                    <tr><th>ID</th><th>NOM</th><th>PRÉNOM</th><th>E-MAIL</th><th>TÉLÉPHONE</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="restaurateur : ${restaurateurs}">
+                        <td class="restaurant-id" th:text="${restaurateur.id}">1</td>
+                        <td class="restaurant-name" th:text="${restaurateur.nom}">Ben Ali</td>
+                        <td th:text="${restaurateur.prenom}">Maryem</td>
+                        <td th:text="${restaurateur.email}">maryem@example.com</td>
+                        <td th:text="${restaurateur.telephone != null and !#strings.isEmpty(restaurateur.telephone) ? restaurateur.telephone : '—'}">—</td>
+                    </tr>
+                    <tr th:if="${restaurateurs.isEmpty()}">
+                        <td class="empty-state" colspan="5">Aucun restaurateur enregistré. Ajoutez-en un avec le formulaire ci-dessus.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel restaurants-panel" id="restaurants">
+            <div class="panel-heading restaurants-heading">
+                <div>
+                    <h2>Gestion des restaurants</h2>
+                    <p>Ajouter, consulter, modifier ou supprimer les restaurants enregistrés.</p>
+                </div>
+                <span class="restaurant-total" th:text="${restaurants.size()} + ' restaurant(s)'">0 restaurant(s)</span>
+            </div>
+
+            <div class="alert success-alert" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
+            <div class="alert error-alert" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+            <div class="alert error-alert" role="alert" th:if="${restaurantError}" th:text="${restaurantError}"></div>
+            <div class="alert error-alert" role="alert" th:if="${restaurantLoadError}" th:text="${restaurantLoadError}"></div>
+
+            <form class="restaurant-form"
+                  th:object="${restaurantForm}"
+                  th:action="${restaurantFormAction}"
+                  method="post">
+                <div class="form-title">
+                    <h3 th:text="${editingRestaurantId == null ? 'Ajouter un restaurant' : 'Modifier le restaurant #' + editingRestaurantId}">
+                        Ajouter un restaurant
+                    </h3>
+                    <a class="cancel-edit" href="/#restaurants" th:if="${editingRestaurantId != null}">Annuler</a>
+                </div>
+                <div class="form-grid">
+                    <label class="form-field">
+                        <span>Nom du restaurant</span>
+                        <input type="text" th:field="*{nom}" minlength="2" maxlength="150" placeholder="Ex. Chez Yalla" required>
+                        <small class="field-error" th:if="${#fields.hasErrors('nom')}" th:errors="*{nom}"></small>
+                    </label>
+                    <label class="form-field">
+                        <span>Adresse</span>
+                        <input type="text" th:field="*{adresse}" minlength="5" maxlength="255" placeholder="Ex. Avenue Habib Bourguiba, Tunis" required>
+                        <small class="field-error" th:if="${#fields.hasErrors('adresse')}" th:errors="*{adresse}"></small>
+                    </label>
+                    <label class="form-field">
+                        <span>Téléphone <small>(facultatif)</small></span>
+                        <input type="tel" th:field="*{telephone}" minlength="3" maxlength="30" pattern="(?:|(?=.*[0-9])[0-9+(). -]{3,30})" title="3 à 30 caractères, au moins un chiffre, et uniquement + ( ) . - et espaces" placeholder="Ex. 70 000 000">
+                        <small class="field-error" th:if="${#fields.hasErrors('telephone')}" th:errors="*{telephone}"></small>
+                    </label>
+                    <label class="form-field">
+                        <span>Horaire d'ouverture</span>
+                        <input type="time" th:field="*{horaireOuverture}" required>
+                        <small class="field-error" th:if="${#fields.hasErrors('horaireOuverture')}" th:errors="*{horaireOuverture}"></small>
+                    </label>
+                    <label class="form-field">
+                        <span>Horaire de fermeture</span>
+                        <input type="time" th:field="*{horaireFermeture}" required>
+                        <small class="field-error" th:if="${#fields.hasErrors('horaireFermeture')}" th:errors="*{horaireFermeture}"></small>
+                    </label>
+                    <label class="form-field">
+                        <span>Restaurateur</span>
+                        <select th:field="*{idRestaurateur}" required>
+                            <option value="">Choisir un restaurateur</option>
+                            <option th:each="restaurateur : ${restaurateurs}"
+                                    th:value="${restaurateur.id}"
+                                    th:text="${restaurateur.displayName()}">Restaurateur</option>
+                        </select>
+                        <small class="field-error" th:if="${#fields.hasErrors('idRestaurateur')}" th:errors="*{idRestaurateur}"></small>
+                        <small class="form-hint" th:if="${restaurateurs.isEmpty()}">Aucun restaurateur disponible. Ajoutez-en un via l'API /restaurateurs avant de créer un restaurant.</small>
+                    </label>
+                </div>
+                <button class="primary-button" type="submit"
+                        th:disabled="${restaurateurs.isEmpty()}"
+                        th:text="${editingRestaurantId == null} ? 'Ajouter le restaurant' : 'Enregistrer les modifications'">
+                    Ajouter le restaurant
+                </button>
+            </form>
+
+            <div class="table-wrap restaurant-table-wrap">
+                <table class="restaurant-table">
+                    <thead>
+                    <tr><th>ID</th><th>NOM</th><th>ADRESSE</th><th>TÉLÉPHONE</th><th>HORAIRES</th><th>ÉTAT</th><th>ID RESTAURATEUR</th><th>ACTIONS</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="restaurant : ${restaurants}">
+                        <td class="restaurant-id" th:text="${restaurant.id}">1</td>
+                        <td class="restaurant-name" th:text="${restaurant.nom}">Chez Yalla</td>
+                        <td th:text="${restaurant.adresse}">Tunis</td>
+                        <td th:text="${restaurant.telephone != null and !#strings.isEmpty(restaurant.telephone) ? restaurant.telephone : '—'}">—</td>
+                        <td th:text="${restaurant.horaireOuverture + ' – ' + restaurant.horaireFermeture}">09:00 – 22:00</td>
+                        <td th:text="${restaurant.disponible ? 'Ouvert' : 'Fermé'}">Ouvert</td>
+                        <td th:text="${restaurant.idRestaurateur}">1</td>
+                        <td>
+                            <div class="row-actions">
+                                <a class="action-button edit-action"
+                                   th:href="@{/restaurants/{id}/edit(id=${restaurant.id})}">Modifier</a>
+                                <form th:action="@{/restaurants/{id}/delete(id=${restaurant.id})}"
+                                      method="post"
+                                      onsubmit="return confirm('Supprimer ce restaurant ? Cette action est irréversible.');">
+                                    <button class="action-button delete-action" type="submit">Supprimer</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr th:if="${restaurants.isEmpty()}">
+                        <td class="empty-state" colspan="8">Aucun restaurant enregistré pour le moment.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel restaurants-panel menu-management" id="menus" th:fragment="menuManagement" th:if="${menuPage}">
+            <div class="panel-heading restaurants-heading">
+                <div>
+                    <h2>Gestion des menus et des plats</h2>
+                    <p>Créez les menus des restaurants, organisez leurs catégories et gérez les plats.</p>
+                </div>
+                <span class="restaurant-total" th:text="${menuViews.size()} + ' menu(s)'">0 menu(s)</span>
+            </div>
+
+            <div class="alert success-alert" role="status" th:if="${menuSuccessMessage}" th:text="${menuSuccessMessage}"></div>
+            <div class="alert error-alert" role="alert" th:if="${menuError}" th:text="${menuError}"></div>
+            <div class="alert error-alert" role="alert" th:if="${menuLoadError}" th:text="${menuLoadError}"></div>
+
+            <form class="restaurant-form menu-form" th:action="@{/menus/create}" method="post">
+                <div class="form-title"><h3>Ajouter un menu</h3></div>
+                <div class="form-grid">
+                    <label class="form-field">
+                        <span>Restaurant</span>
+                        <select name="restaurantId" required>
+                            <option value="">Choisir un restaurant</option>
+                            <option th:each="restaurant : ${restaurants}"
+                                    th:value="${restaurant.id}"
+                                    th:text="${restaurant.nom + ' (#' + restaurant.id + ')'}">Restaurant</option>
+                        </select>
+                    </label>
+                    <label class="form-field">
+                        <span>Nom du menu</span>
+                        <input name="nom" type="text" maxlength="150" placeholder="Ex. Menu déjeuner" required>
+                    </label>
+                    <label class="form-field">
+                        <span>Description</span>
+                        <input name="description" type="text" maxlength="1000" placeholder="Description du menu">
+                    </label>
+                    <label class="form-field">
+                        <span>Statut</span>
+                        <select name="statut" required>
+                            <option value="BROUILLON">Brouillon</option>
+                            <option value="ACTIF">Actif</option>
+                            <option value="INACTIF">Inactif</option>
+                        </select>
+                    </label>
+                </div>
+                <button class="primary-button" type="submit" th:disabled="${restaurants.isEmpty()}">Créer le menu</button>
+                <small class="form-hint" th:if="${restaurants.isEmpty()}">Créez d'abord un restaurant pour lui rattacher un menu.</small>
+            </form>
+
+            <div class="menu-list">
+                <article class="menu-card" th:each="view : ${menuViews}">
+                    <div class="menu-card-heading">
+                        <div>
+                            <span class="menu-kicker" th:text="'RESTAURANT #' + ${view.menu.restaurantId} + ' · MENU #' + ${view.menu.id}">RESTAURANT · MENU</span>
+                            <h3 th:text="${view.menu.nom}">Menu</h3>
+                            <p th:text="${view.menu.description != null and !#strings.isEmpty(view.menu.description) ? view.menu.description : 'Aucune description'}">Description</p>
+                        </div>
+                        <span class="menu-status"
+                              th:classappend="${view.menu.statut == 'ACTIF' ? ' status-active' : (view.menu.statut == 'INACTIF' ? ' status-inactive' : '')}"
+                              th:text="${view.menu.statut}">BROUILLON</span>
+                    </div>
+
+                    <div class="menu-actions">
+                        <details class="inline-editor">
+                            <summary>Modifier le menu</summary>
+                            <form class="inline-form" th:action="@{/menus/{id}/update(id=${view.menu.id})}" method="post">
+                                <label class="form-field">
+                                    <span>Restaurant</span>
+                                    <select name="restaurantId" required>
+                                        <option th:each="restaurant : ${restaurants}"
+                                                th:value="${restaurant.id}"
+                                                th:selected="${restaurant.id == view.menu.restaurantId}"
+                                                th:text="${restaurant.nom + ' (#' + restaurant.id + ')'}">Restaurant</option>
+                                    </select>
+                                </label>
+                                <label class="form-field"><span>Nom</span><input name="nom" type="text" maxlength="150" th:value="${view.menu.nom}" required></label>
+                                <label class="form-field"><span>Description</span><input name="description" type="text" maxlength="1000" th:value="${view.menu.description}"></label>
+                                <label class="form-field">
+                                    <span>Statut</span>
+                                    <select name="statut" required>
+                                        <option value="BROUILLON" th:selected="${view.menu.statut == 'BROUILLON'}">Brouillon</option>
+                                        <option value="ACTIF" th:selected="${view.menu.statut == 'ACTIF'}">Actif</option>
+                                        <option value="INACTIF" th:selected="${view.menu.statut == 'INACTIF'}">Inactif</option>
+                                    </select>
+                                </label>
+                                <button class="primary-button" type="submit">Enregistrer</button>
+                            </form>
+                        </details>
+                        <form th:action="@{/menus/{id}/delete(id=${view.menu.id})}" method="post"
+                              onsubmit="return confirm('Supprimer ce menu, ses catégories et tous ses plats ?');">
+                            <button class="action-button delete-action" type="submit">Supprimer le menu</button>
+                        </form>
+                    </div>
+
+                    <div class="category-list">
+                        <div class="category-card" th:each="categorie : ${view.categories}">
+                            <div class="category-heading">
+                                <div>
+                                    <span class="menu-kicker" th:text="'CATÉGORIE · ORDRE ' + ${categorie.ordre}">CATÉGORIE</span>
+                                    <h4 th:text="${categorie.nom}">Catégorie</h4>
+                                </div>
+                                <div class="row-actions">
+                                    <details class="inline-editor">
+                                        <summary>Modifier</summary>
+                                        <form class="inline-form compact-form" th:action="@{/categories/{id}/update(id=${categorie.id})}" method="post">
+                                            <label class="form-field"><span>Nom</span><input name="nom" type="text" maxlength="100" th:value="${categorie.nom}" required></label>
+                                            <label class="form-field"><span>Ordre</span><input name="ordre" type="number" min="0" th:value="${categorie.ordre}" required></label>
+                                            <button class="primary-button" type="submit">Enregistrer</button>
+                                        </form>
+                                    </details>
+                                    <form th:action="@{/categories/{id}/delete(id=${categorie.id})}" method="post"
+                                          onsubmit="return confirm('Supprimer cette catégorie et tous ses plats ?');">
+                                        <button class="action-button delete-action" type="submit">Supprimer</button>
+                                    </form>
+                                </div>
+                            </div>
+
+                            <div class="table-wrap restaurant-table-wrap" th:if="${!categorie.plats.isEmpty()}">
+                                <table class="restaurant-table dish-table">
+                                    <thead><tr><th>PLAT</th><th>PRIX</th><th>DISPONIBILITÉ</th><th>PRÉPARATION</th><th>ACTIONS</th></tr></thead>
+                                    <tbody>
+                                    <tr th:each="plat : ${categorie.plats}">
+                                        <td>
+                                            <strong class="restaurant-name" th:text="${plat.nom}">Plat</strong>
+                                            <small class="dish-description" th:text="${plat.description}">Description</small>
+                                        </td>
+                                        <td th:text="${#numbers.formatDecimal(plat.prix, 1, 2) + ' TND'}">0.00 TND</td>
+                                        <td><span class="menu-status" th:classappend="${plat.disponible ? ' status-active' : ' status-inactive'}" th:text="${plat.disponible ? 'Disponible' : 'Indisponible'}">Disponible</span></td>
+                                        <td th:text="${plat.tempsPreparation + ' min'}">0 min</td>
+                                        <td>
+                                            <div class="row-actions">
+                                                <details class="inline-editor">
+                                                    <summary>Modifier</summary>
+                                                    <form class="inline-form dish-edit-form" th:action="@{/plats/{id}/update(id=${plat.id})}" method="post">
+                                                        <label class="form-field"><span>Nom</span><input name="nom" type="text" maxlength="150" th:value="${plat.nom}" required></label>
+                                                        <label class="form-field"><span>Description</span><input name="description" type="text" maxlength="1000" th:value="${plat.description}"></label>
+                                                        <label class="form-field"><span>Prix (TND)</span><input name="prix" type="number" min="0.01" step="0.01" th:value="${plat.prix}" required></label>
+                                                        <label class="form-field"><span>Image URL</span><input name="imageUrl" type="url" maxlength="2048" th:value="${plat.imageUrl}"></label>
+                                                        <label class="form-field"><span>Préparation (minutes)</span><input name="tempsPreparation" type="number" min="0" th:value="${plat.tempsPreparation}" required></label>
+                                                        <label class="form-field"><span>Allergènes</span><input name="allergenes" type="text" maxlength="500" th:value="${plat.allergenes}"></label>
+                                                        <label class="check-field"><input name="disponible" type="checkbox" value="true" th:checked="${plat.disponible}"> Disponible</label>
+                                                        <button class="primary-button" type="submit">Enregistrer</button>
+                                                    </form>
+                                                </details>
+                                                <form th:action="@{/plats/{id}/delete(id=${plat.id})}" method="post"
+                                                      onsubmit="return confirm('Supprimer ce plat ?');">
+                                                    <button class="action-button delete-action" type="submit">Supprimer</button>
+                                                </form>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p class="empty-state compact-empty" th:if="${categorie.plats.isEmpty()}">Aucun plat dans cette catégorie.</p>
+
+                            <details class="add-dish">
+                                <summary>Ajouter un plat</summary>
+                                <form class="inline-form dish-edit-form" th:action="@{/categories/{id}/plats(id=${categorie.id})}" method="post">
+                                    <label class="form-field"><span>Nom du plat</span><input name="nom" type="text" maxlength="150" placeholder="Ex. Couscous" required></label>
+                                    <label class="form-field"><span>Description</span><input name="description" type="text" maxlength="1000" placeholder="Description"></label>
+                                    <label class="form-field"><span>Prix (TND)</span><input name="prix" type="number" min="0.01" step="0.01" placeholder="12.50" required></label>
+                                    <label class="form-field"><span>Image URL</span><input name="imageUrl" type="url" maxlength="2048" placeholder="https://..."></label>
+                                    <label class="form-field"><span>Préparation (minutes)</span><input name="tempsPreparation" type="number" min="0" value="0" required></label>
+                                    <label class="form-field"><span>Allergènes</span><input name="allergenes" type="text" maxlength="500" placeholder="Ex. gluten, lait"></label>
+                                    <label class="check-field"><input name="disponible" type="checkbox" value="true" checked> Disponible</label>
+                                    <button class="primary-button" type="submit">Créer le plat</button>
+                                </form>
+                            </details>
+                        </div>
+                    </div>
+
+                    <form class="category-create-form" th:action="@{/menus/{id}/categories(id=${view.menu.id})}" method="post">
+                        <strong>Ajouter une catégorie</strong>
+                        <label class="form-field"><span>Nom</span><input name="nom" type="text" maxlength="100" placeholder="Ex. Entrées" required></label>
+                        <label class="form-field"><span>Ordre</span><input name="ordre" type="number" min="0" value="0" required></label>
+                        <button class="primary-button" type="submit">Ajouter</button>
+                    </form>
+                </article>
+                <div class="empty-menu-state" th:if="${menuViews.isEmpty()}">
+                    <strong>Aucun menu pour le moment.</strong>
+                    <span>Créez un menu avec le formulaire ci-dessus, puis ajoutez ses catégories et ses plats.</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="stats-grid" aria-label="Indicateurs clés">
+            <article class="stat-card">
+                <div class="stat-heading"><span>Revenus totaux</span><span class="stat-icon coral">TND</span></div>
+                <div class="stat-value">12 840 <small>TND</small></div>
+                <div class="stat-foot"><span class="trend up">↗ 12,8 %</span><span>vs. mois dernier</span></div>
+                <div class="mini-bars coral-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </article>
+            <article class="stat-card">
+                <div class="stat-heading"><span>Commandes</span><span class="stat-icon peach">↗</span></div>
+                <div class="stat-value">1 284</div>
+                <div class="stat-foot"><span class="trend up">↗ 8,2 %</span><span>vs. mois dernier</span></div>
+                <div class="mini-bars peach-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </article>
+            <article class="stat-card">
+                <div class="stat-heading"><span>Restaurants actifs</span><span class="stat-icon yellow">✳</span></div>
+                <div class="stat-value">48 <small>/ 52</small></div>
+                <div class="stat-foot"><span class="neutral">92 %</span><span>taux d'activité</span></div>
+                <div class="progress-track"><span style="width:92%"></span></div>
+            </article>
+            <article class="stat-card">
+                <div class="stat-heading"><span>Clients inscrits</span><span class="stat-icon green">♙</span></div>
+                <div class="stat-value">3 642</div>
+                <div class="stat-foot"><span class="trend up">↗ 18,4 %</span><span>vs. mois dernier</span></div>
+                <div class="mini-bars green-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </article>
+        </section>
+
+        <section class="content-grid">
+            <article class="panel revenue-panel">
+                <div class="panel-heading">
+                    <div><h2>Vue d'ensemble</h2><p>Évolution de l'activité sur la plateforme</p></div>
+                    <button class="select-button" type="button">Cette semaine <span>⌄</span></button>
+                </div>
+                <div class="chart-summary"><strong>8 490 <small>TND</small></strong><span class="trend up">↗ 6,4 %</span></div>
+                <div class="chart" role="img" aria-label="Graphique de démonstration de l'activité hebdomadaire">
+                    <div class="chart-y"><span>3 000</span><span>2 000</span><span>1 000</span><span>0</span></div>
+                    <div class="chart-area">
+                        <div class="chart-grid"><i></i><i></i><i></i><i></i></div>
+                        <div class="chart-bars">
+                            <div><i style="height:40%"></i><span>Lun</span></div>
+                            <div><i style="height:58%"></i><span>Mar</span></div>
+                            <div><i style="height:48%"></i><span>Mer</span></div>
+                            <div><i style="height:74%"></i><span>Jeu</span></div>
+                            <div><i style="height:62%"></i><span>Ven</span></div>
+                            <div><i class="highlight-bar" style="height:91%"></i><span>Sam</span></div>
+                            <div><i style="height:69%"></i><span>Dim</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="chart-legend"><span><i class="legend-dot red-dot"></i>Commandes</span><span><i class="legend-dot pale-dot"></i>Revenus</span></div>
+            </article>
+
+            <article class="panel service-panel" id="services">
+                <div class="panel-heading">
+                    <div><h2>État des services</h2><p>État fictif de l'architecture</p></div>
+                    <a class="text-link" href="#services">Voir tout <span>→</span></a>
+                </div>
+                <div class="service-summary"><span class="service-status-dot"></span><strong>7 services</strong><span>présentés en ligne</span></div>
+                <div class="service-list">
+                    <div class="service-row"><span class="service-symbol gateway">GW</span><span class="service-name"><strong>API Gateway</strong><small>Port 8087</small></span><span class="status-pill online">En ligne</span></div>
+                    <div class="service-row"><span class="service-symbol eureka">EU</span><span class="service-name"><strong>Eureka Server</strong><small>Port 8761</small></span><span class="status-pill online">En ligne</span></div>
+                    <div class="service-row"><span class="service-symbol command">CO</span><span class="service-name"><strong>Commande</strong><small>Port 8081</small></span><span class="status-pill online">En ligne</span></div>
+                    <div class="service-row"><span class="service-symbol restaurant">RE</span><span class="service-name"><strong>Restaurant</strong><small>Port 8082</small></span><span class="status-pill online">En ligne</span></div>
+                    <div class="service-row"><span class="service-symbol menu">ME</span><span class="service-name"><strong>Menu</strong><small>Port 8085</small></span><span class="status-pill online">En ligne</span></div>
+                    <div class="service-row" id="deliveries"><span class="service-symbol delivery">LI</span><span class="service-name"><strong>Livraison</strong><small>Port 8084</small></span><span class="status-pill online">En ligne</span></div>
+                    <div class="service-row" id="notifications"><span class="service-symbol notification">NO</span><span class="service-name"><strong>Notification</strong><small>Port 8086</small></span><span class="status-pill online">En ligne</span></div>
+                </div>
+                <div class="service-note">Statuts d'exemple uniquement — supervision en temps réel à venir.</div>
+            </article>
+        </section>
+
+        <section class="panel orders-panel" id="orders">
+            <div class="panel-heading orders-heading">
+                <div><h2>Commandes récentes</h2><p>Suivez les dernières commandes de la plateforme</p></div>
+                <a class="text-link" href="#orders">Toutes les commandes <span>→</span></a>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>COMMANDE</th><th>CLIENT</th><th>RESTAURANT</th><th>DATE</th><th>MONTANT</th><th>STATUT</th></tr></thead>
+                    <tbody>
+                    <tr><td class="order-id">#YF-2841</td><td><span class="customer-avatar ca1">SK</span>Sara K.</td><td>Chez Yalla</td><td>15 déc. 2026, 14:32</td><td class="amount">42,500 TND</td><td><span class="order-status preparing"><i></i>En préparation</span></td></tr>
+                    <tr><td class="order-id">#YF-2840</td><td><span class="customer-avatar ca2">MB</span>Mehdi B.</td><td>Pizza Roma</td><td>15 déc. 2026, 14:18</td><td class="amount">28,000 TND</td><td><span class="order-status delivered"><i></i>Livrée</span></td></tr>
+                    <tr><td class="order-id">#YF-2839</td><td><span class="customer-avatar ca3">AL</span>Amira L.</td><td>Sushi Master</td><td>15 déc. 2026, 13:56</td><td class="amount">65,000 TND</td><td><span class="order-status delivery"><i></i>En livraison</span></td></tr>
+                    <tr><td class="order-id">#YF-2838</td><td><span class="customer-avatar ca4">YT</span>Youssef T.</td><td>Chez Yalla</td><td>15 déc. 2026, 13:41</td><td class="amount">36,500 TND</td><td><span class="order-status delivered"><i></i>Livrée</span></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <footer class="page-footer"><span>© 2026 YallaFood</span><span>La plateforme tunisienne qui rassemble les bonnes saveurs.</span></footer>
+    </main>
+</div>
+</body>
+</html>

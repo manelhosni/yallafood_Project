@@ -1,0 +1,108 @@
+package com.yallafood.menuservice.controller;
+
+import com.yallafood.menuservice.client.RestaurantClient;
+import com.yallafood.menuservice.dto.MenuRequest;
+import com.yallafood.menuservice.dto.RestaurantResponse;
+import com.yallafood.menuservice.entity.Categorie;
+import com.yallafood.menuservice.entity.Menu;
+import com.yallafood.menuservice.entity.StatutMenu;
+import com.yallafood.menuservice.messaging.MenuEventPublisher;
+import com.yallafood.menuservice.repository.CategorieRepository;
+import com.yallafood.menuservice.repository.MenuRepository;
+import com.yallafood.menuservice.repository.PlatRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class MenuControllerTests {
+
+    private MenuRepository menuRepository;
+    private CategorieRepository categorieRepository;
+    private PlatRepository platRepository;
+    private RestaurantClient restaurantClient;
+    private MenuEventPublisher eventPublisher;
+    private MenuController controller;
+
+    @BeforeEach
+    void setUp() {
+        menuRepository = mock(MenuRepository.class);
+        categorieRepository = mock(CategorieRepository.class);
+        platRepository = mock(PlatRepository.class);
+        restaurantClient = mock(RestaurantClient.class);
+        eventPublisher = mock(MenuEventPublisher.class);
+        controller = new MenuController(
+                menuRepository, categorieRepository, platRepository, restaurantClient, eventPublisher);
+    }
+
+    @Test
+    void createsMenuAfterVerifyingRestaurant() {
+        Menu savedMenu = new Menu(1, "Menu du jour", "Description", StatutMenu.BROUILLON);
+        savedMenu.setId("menu-1");
+        when(restaurantClient.findById(1))
+                .thenReturn(new RestaurantResponse(1, "Chez Yalla", "Tunis", "123", 1));
+        when(menuRepository.save(any(Menu.class))).thenReturn(savedMenu);
+
+        Menu result = controller.createMenu(
+                new MenuRequest(1, "Menu du jour", "Description", null));
+
+        assertEquals("menu-1", result.getId());
+        assertEquals(StatutMenu.BROUILLON, result.getStatut());
+        verify(restaurantClient).findById(1);
+        verify(menuRepository).save(any(Menu.class));
+    }
+
+    @Test
+    void readsMenuAndEnrichesItWithRestaurant() {
+        Menu menu = new Menu(1, "Menu du jour", "Description", StatutMenu.ACTIF);
+        menu.setId("menu-1");
+        when(menuRepository.findById("menu-1")).thenReturn(Optional.of(menu));
+        when(restaurantClient.findById(1))
+                .thenReturn(new RestaurantResponse(1, "Chez Yalla", "Tunis", "123", 1));
+
+        Map<String, Object> response = controller.getMenuById("menu-1");
+        var menuResponse = (com.yallafood.menuservice.dto.MenuResponse) response.get("menu");
+
+        assertEquals("Chez Yalla", menuResponse.restaurant().nom());
+        verify(restaurantClient).findById(1);
+        verify(eventPublisher).publishViewed("menu-1");
+    }
+
+    @Test
+    void deletingUnknownMenuReturnsNotFound() {
+        when(menuRepository.findById("unknown")).thenReturn(Optional.empty());
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class, () -> controller.deleteMenu("unknown"));
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+    }
+
+    @Test
+    void deletingMenuRemovesItsDishesAndCategories() {
+        Menu menu = new Menu(1, "Menu du jour", null, StatutMenu.BROUILLON);
+        menu.setId("menu-1");
+        Categorie categorie = new Categorie("menu-1", "Entrées", 0);
+        categorie.setId("categorie-1");
+        when(menuRepository.findById("menu-1")).thenReturn(Optional.of(menu));
+        when(categorieRepository.findByMenuIdOrderByOrdreAsc("menu-1"))
+                .thenReturn(List.of(categorie));
+
+        controller.deleteMenu("menu-1");
+
+        verify(platRepository).deleteByCategorieId("categorie-1");
+        verify(categorieRepository).deleteByMenuId("menu-1");
+        verify(menuRepository).delete(menu);
+    }
+}

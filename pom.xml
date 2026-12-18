@@ -17,5 +17,6 @@
         <module>Backend/Microservices/Menu-Service</module>
         <module>Backend/Microservices/Livraison-Service</module>
         <module>Backend/Microservices/Notification-Service</module>
+        <module>Backend/Admin-Dashboard</module>
     </modules>
 </project>

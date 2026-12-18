@@ -1,0 +1,267 @@
+package com.yallafood.admindashboard;
+
+import com.yallafood.admindashboard.dto.RestaurantSummary;
+import com.yallafood.admindashboard.dto.RestaurantForm;
+import com.yallafood.admindashboard.dto.RestaurateurForm;
+import com.yallafood.admindashboard.dto.RestaurateurOption;
+import com.yallafood.admindashboard.dto.CategorieAdminDto;
+import com.yallafood.admindashboard.dto.MenuAdminDto;
+import com.yallafood.admindashboard.dto.MenuAdminView;
+import com.yallafood.admindashboard.dto.PlatAdminDto;
+import com.yallafood.admindashboard.service.RestaurantAdminService;
+import com.yallafood.admindashboard.service.MenuAdminService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.LocalTime;
+import java.util.List;
+import org.mockito.ArgumentCaptor;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentCaptor.forClass;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@WithMockUser(username = "admin", roles = "ADMIN")
+class DashboardControllerTests {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockBean
+    private RestaurantAdminService restaurantService;
+
+    @MockBean
+    private MenuAdminService menuAdminService;
+
+    @Test
+    void dashboardPageRendersAdminOverview() throws Exception {
+        givenRestaurantData();
+        mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("État des services")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Restaurant")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Chez Yalla")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Gestion des restaurateurs")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"_csrf\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("href=\"/menus\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Gestion des menus et des plats"))))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("maryem@example.com")));
+    }
+
+    @Test
+    void rendersMenuCategoriesAndDishesOnDedicatedPage() throws Exception {
+        givenRestaurantData();
+        when(menuAdminService.getMenus()).thenReturn(List.of(new MenuAdminView(
+                new MenuAdminDto("menu-1", 1, "Menu tunisien", "Plats maison", "ACTIF", null),
+                List.of(new CategorieAdminDto(
+                        "category-1",
+                        "menu-1",
+                        "Entrées",
+                        0,
+                        List.of(new PlatAdminDto(
+                                "dish-1", "category-1", "Brik", "Brik à l'œuf", 4.5,
+                                null, true, 10, "gluten")))))));
+
+        mockMvc.perform(get("/menus"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Menus & plats")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Menu tunisien")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Entrées")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Brik")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("4.50 TND")));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void redirectsAnonymousVisitorsToKeycloak() throws Exception {
+        mockMvc.perform(get("/"))
+                .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    void dashboardStylesAreServed() throws Exception {
+        mockMvc.perform(get("/css/dashboard.css"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("#3a0d0d")));
+    }
+
+    @Test
+    void createsRestaurantFromAdminForm() throws Exception {
+        givenRestaurantData();
+        when(restaurantService.create(any())).thenReturn(
+                new RestaurantSummary(2, "Chez Maryem", "Tunis", "123",
+                        LocalTime.of(9, 0), LocalTime.of(22, 0), 1, true));
+
+        mockMvc.perform(post("/restaurants").with(csrf())
+                        .param("nom", "Chez Maryem")
+                        .param("adresse", "Tunis")
+                        .param("telephone", "123")
+                        .param("horaireOuverture", "09:00")
+                        .param("horaireFermeture", "22:00")
+                        .param("idRestaurateur", "1"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/#restaurants"));
+
+        verify(restaurantService).create(any());
+    }
+
+    @Test
+    void createsMenuFromDashboardForm() throws Exception {
+        mockMvc.perform(post("/menus/create").with(csrf())
+                        .param("restaurantId", "1")
+                        .param("nom", "Menu du jour")
+                        .param("description", "Plats de saison")
+                        .param("statut", "BROUILLON"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/menus"));
+
+        verify(menuAdminService).createMenu(1, "Menu du jour", "Plats de saison", "BROUILLON");
+    }
+
+    @Test
+    void getRestaurantsRedirectsToDashboardSection() throws Exception {
+        mockMvc.perform(get("/restaurants"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/#restaurants"));
+    }
+
+    @Test
+    void createsRestaurateurFromAdminForm() throws Exception {
+        givenRestaurantData();
+        when(restaurantService.createRestaurateur(any())).thenReturn(
+                new RestaurateurOption(2, "Trabelsi", "Amira", "amira@example.com", "123"));
+
+        mockMvc.perform(post("/restaurateurs").with(csrf())
+                        .param("nom", "Trabelsi")
+                        .param("prenom", "Amira")
+                        .param("email", "amira@example.com")
+                        .param("telephone", ""))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/#restaurateurs"));
+
+        verify(restaurantService).createRestaurateur(any(RestaurateurForm.class));
+    }
+
+    @Test
+    void validatesRequiredRestaurateurFields() throws Exception {
+        givenRestaurantData();
+
+        mockMvc.perform(post("/restaurateurs").with(csrf())
+                        .param("nom", "")
+                        .param("prenom", "")
+                        .param("email", "invalid-email"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Le nom est obligatoire.")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Le prénom est obligatoire.")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("adresse e-mail valide.")));
+    }
+
+    @Test
+    void validatesRestaurateurNameAndPhoneFormats() throws Exception {
+        givenRestaurantData();
+
+        mockMvc.perform(post("/restaurateurs").with(csrf())
+                        .param("nom", "A1")
+                        .param("prenom", "Maryem")
+                        .param("email", "maryem@example.com")
+                        .param("telephone", "12AB"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Le nom ne peut contenir que des lettres")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Le téléphone doit contenir entre 3 et 30 caractères")));
+    }
+
+    @Test
+    void validatesRequiredRestaurantFields() throws Exception {
+        givenRestaurantData();
+
+        mockMvc.perform(post("/restaurants").with(csrf())
+                        .param("nom", "")
+                        .param("adresse", "")
+                        .param("horaireOuverture", "09:00")
+                        .param("horaireFermeture", "22:00")
+                        .param("idRestaurateur", "1"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Le nom est obligatoire.")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("adresse est obligatoire.")));
+    }
+
+    @Test
+    void validatesRestaurantLengthPhoneAndRestaurateurSelection() throws Exception {
+        givenRestaurantData();
+
+        mockMvc.perform(post("/restaurants").with(csrf())
+                        .param("nom", "X")
+                        .param("adresse", "Rue")
+                        .param("telephone", "12AB")
+                        .param("horaireOuverture", "09:00")
+                        .param("horaireFermeture", "22:00")
+                        .param("idRestaurateur", "-1"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("entre 2 et 150 caractères")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("entre 5 et 255 caractères")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Le téléphone doit contenir entre 3 et 30 caractères")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("restaurateur sélectionné est invalide")));
+    }
+
+    @Test
+    void editsAndDeletesRestaurantFromDashboard() throws Exception {
+        givenRestaurantData();
+        when(restaurantService.getRestaurant(1))
+                .thenReturn(new RestaurantSummary(1, "Chez Yalla", "Tunis", "123",
+                        LocalTime.of(9, 0), LocalTime.of(22, 0), 1, true));
+        when(restaurantService.update(org.mockito.ArgumentMatchers.eq(1), any()))
+                .thenReturn(new RestaurantSummary(1, "Chez Yalla Modifié", "Sfax", "123",
+                        LocalTime.of(9, 0), LocalTime.of(22, 0), 1, true));
+
+        mockMvc.perform(get("/restaurants/1/edit"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Modifier le restaurant #1")));
+
+        mockMvc.perform(post("/restaurants/1").with(csrf())
+                        .param("nom", "Chez Yalla Modifié")
+                        .param("adresse", "Sfax Centre")
+                        .param("telephone", "123")
+                        .param("horaireOuverture", "10:30")
+                        .param("horaireFermeture", "23:15")
+                        .param("idRestaurateur", "1"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/#restaurants"));
+
+        mockMvc.perform(post("/restaurants/1/delete").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/#restaurants"));
+
+        ArgumentCaptor<RestaurantForm> formCaptor = forClass(RestaurantForm.class);
+        verify(restaurantService).update(org.mockito.ArgumentMatchers.eq(1), formCaptor.capture());
+        org.junit.jupiter.api.Assertions.assertEquals(
+                LocalTime.of(10, 30), formCaptor.getValue().getHoraireOuverture());
+        org.junit.jupiter.api.Assertions.assertEquals(
+                LocalTime.of(23, 15), formCaptor.getValue().getHoraireFermeture());
+        verify(restaurantService).delete(1);
+    }
+
+    private void givenRestaurantData() {
+        when(menuAdminService.getMenus()).thenReturn(List.of());
+        when(restaurantService.getRestaurants()).thenReturn(
+                List.of(new RestaurantSummary(1, "Chez Yalla", "Tunis", "123",
+                        LocalTime.of(9, 0), LocalTime.of(22, 0), 1, true)));
+        when(restaurantService.getRestaurateurs()).thenReturn(
+                List.of(new RestaurateurOption(1, "Ben Ali", "Maryem", "maryem@example.com", null)));
+    }
+}

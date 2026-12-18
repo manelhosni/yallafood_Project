@@ -1,0 +1,179 @@
+<div class="prof-cover">
+  <img
+    src="img/rider.png"
+    alt=""
+    style="position:absolute;bottom:0;width:130px;animation:drive 9s linear infinite"
+  />
+</div>
+<div class="dmain" style="min-height:70vh">
+  <div class="container">
+    @if (auth.user(); as u) {
+      <div class="text-center mb-4" data-aos="zoom-in">
+        <div class="avatar" id="av">{{ avatarLetter() }}</div>
+        <h2 class="mt-3" id="pn">{{ u.name }}</h2>
+        <span class="yf-chip hot" id="pr">{{ roleLabel() }}</span>
+        <span class="yf-chip ms-1" id="pe">{{ u.email }}</span>
+      </div>
+      <div class="row g-4">
+        <div class="col-lg-4">
+          <div class="yf-card">
+            <h5>Mes informations</h5>
+            <div class="fi mt-3">
+              <input id="f-n" name="name" type="text" placeholder=" " [(ngModel)]="name" />
+              <label for="f-n">Nom</label>
+            </div>
+            <div class="fi">
+              <input id="f-t" name="phone" type="tel" placeholder=" " [(ngModel)]="phone" />
+              <label for="f-t">Téléphone</label>
+            </div>
+            <div class="fi">
+              <input id="f-a" name="address" type="text" placeholder=" " [(ngModel)]="address" />
+              <label for="f-a">Adresse</label>
+            </div>
+            <button
+              type="button"
+              class="btn-red w-100 justify-content-center"
+              id="sv"
+              (click)="saveProfile()"
+            >Enregistrer</button>
+            <button
+              type="button"
+              class="btn-red w-100 justify-content-center mt-2"
+              id="lo"
+              style="background:var(--dark)"
+              (click)="logout()"
+            >Déconnexion</button>
+          </div>
+        </div>
+        <div class="col-lg-8">
+          <div class="pnl" [class.on]="u.role === 'CLIENT'">
+            <div class="yf-card mb-3">
+              <h5>Points Yalla 🔥</h5>
+              <div class="bar my-3"><i [style.width]="loyaltyWidth()"></i></div>
+              <small>68 / 100 points avant votre prochaine livraison offerte</small>
+            </div>
+            <div class="yf-card">
+              <h5>Mes commandes</h5>
+              <table class="yf-table">
+                <tr>
+                  <th>#</th>
+                  <th>Restaurant</th>
+                  <th>Total</th>
+                  <th>Statut</th>
+                </tr>
+                @if (orderService.lastOrder(); as ord) {
+                  <tr class="new">
+                    <td>{{ ord.id }}</td>
+                    <td>{{ ord.r }}</td>
+                    <td>{{ lastOrderTotal() }}</td>
+                    <td><a routerLink="/tracking" class="yf-chip hot">Suivre</a></td>
+                  </tr>
+                }
+                <tr>
+                  <td>YF-2048</td>
+                  <td>Dar Zargouni</td>
+                  <td>32 DT</td>
+                  <td><a routerLink="/tracking" class="yf-chip hot">Suivre</a></td>
+                </tr>
+                <tr>
+                  <td>YF-1990</td>
+                  <td>Pizza Carthage</td>
+                  <td>28 DT</td>
+                  <td><span class="yf-chip ok">Livrée</span></td>
+                </tr>
+              </table>
+            </div>
+          </div>
+
+          <div class="pnl" [class.on]="u.role === 'RESTAURATEUR'">
+            <div class="row g-3 mb-4">
+              <div class="col-6">
+                <div class="yf-card tilt" yfTilt>
+                  <div class="kpi">{{ todayOrdersCount() }}</div>
+                  Commandes du jour
+                </div>
+              </div>
+              <div class="col-6">
+                <div class="yf-card tilt" yfTilt>
+                  <div class="kpi">{{ menuDishesCount() }}</div>
+                  Plats au menu
+                </div>
+              </div>
+            </div>
+            <div class="yf-card">
+              <h5>Commandes reçues</h5>
+              <table class="yf-table">
+                <tr>
+                  <th>#</th>
+                  <th>Client</th>
+                  <th>Total</th>
+                  <th>Statut</th>
+                  <th></th>
+                </tr>
+                @for (row of restoOrders(); track row.id; let i = $index) {
+                  <tr>
+                    <td>{{ row.id }}</td>
+                    <td>{{ row.client }}</td>
+                    <td>{{ row.total }}</td>
+                    <td><span class="yf-chip" [class]="row.chipClass">{{ row.status }}</span></td>
+                    <td>
+                      <button
+                        type="button"
+                        class="btn-red"
+                        [disabled]="row.done"
+                        (click)="advanceRestoOrder(i)"
+                      >{{ row.done ? '✔' : row.nextLabel }}</button>
+                    </td>
+                  </tr>
+                }
+              </table>
+            </div>
+          </div>
+
+          <div class="pnl" [class.on]="u.role === 'LIVREUR'">
+            <div class="yf-card mb-3 d-flex justify-content-between align-items-center">
+              <h5 class="m-0">Disponible pour livrer</h5>
+              <span class="sw" [class.on]="driverAvailable()" (click)="toggleAvailability()"></span>
+            </div>
+            <div class="yf-card">
+              <h5>Livraisons attribuées</h5>
+              <table class="yf-table">
+                <tr>
+                  <th>#</th>
+                  <th>Retrait</th>
+                  <th>Adresse</th>
+                  <th>Statut</th>
+                  <th></th>
+                </tr>
+                @for (row of deliveryTasks(); track row.id; let i = $index) {
+                  <tr>
+                    <td>{{ row.id }}</td>
+                    <td>{{ row.pickup }}</td>
+                    <td>{{ row.address }}</td>
+                    <td><span class="yf-chip" [class]="row.chipClass">{{ row.status }}</span></td>
+                    <td>
+                      <button
+                        type="button"
+                        class="btn-red"
+                        [disabled]="row.done"
+                        (click)="advanceDeliveryTask(i)"
+                      >{{ row.done ? '✔' : row.nextLabel }}</button>
+                    </td>
+                  </tr>
+                }
+              </table>
+            </div>
+          </div>
+
+          <div class="pnl" [class.on]="u.role === 'ADMIN'">
+            <div class="yf-card">
+              <h5>Administration de la plateforme</h5>
+              <p>Gérez les restaurants et les comptes de la plateforme depuis le tableau de bord.</p>
+              <a class="btn-red" href="http://localhost:8090">Ouvrir le tableau de bord</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+</div>

@@ -1,0 +1,898 @@
+<!-- SEARCH OVERLAY POPUP -->
+<div id="searchOv" [class.open]="searchOpen()" (click)="onSearchBackdropClick($event)">
+  <button type="button" class="sovclose" id="searchClose" (click)="closeSearch()">
+    <i class="fas fa-times"></i>
+  </button>
+  <div class="sovbox">
+    <h4>What are you craving today?</h4>
+    <div class="sovinput">
+      <input
+        type="text"
+        id="searchInput"
+        placeholder="Search burgers, pizza, chicken..."
+        autocomplete="off"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)"
+      />
+      <button type="button" (click)="selectSearchCat(activeSearchCat())">
+        <i class="fas fa-search"></i>
+      </button>
+    </div>
+    <div class="sovcats">
+      @for (cat of data.searchCategories; track cat.key) {
+        <div
+          class="sovcat"
+          [class.active]="activeSearchCat() === cat.key"
+          (click)="selectSearchCat(cat.key)"
+        >
+          <img [src]="cat.image" alt="" />{{ cat.label }}
+        </div>
+      }
+    </div>
+    <div class="sovtrend">
+      <p><i class="fas fa-fire me-1" style="color:var(--secondary);"></i>Trending Searches</p>
+      @for (term of data.trendingSearches; track term) {
+        <span class="ttag" (click)="pickTrending(term)">{{ term }}</span>
+      }
+    </div>
+  </div>
+</div>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="hs hs1"></div>
+  <div class="hs hs2"></div>
+  <div class="hbgtxt">YALLA</div>
+  <div class="container">
+    <div class="row align-items-center g-5" style="min-height:88vh;">
+      <div class="col-lg-6">
+        <div class="hbadge">
+          <div class="hbi"><i class="fas fa-star"></i></div>
+          <span>La livraison 100 % tunisienne</span>
+        </div>
+        <h1 class="htitle">Yalla ! <span class="hl">Vos plats préférés</span><br />à votre porte</h1>
+        <p class="hdesc">
+          Commandez auprès des meilleurs restaurants, suivez votre livreur en temps réel.
+          Restaurateurs et livreurs gèrent menus, commandes et livraisons depuis un seul espace.
+        </p>
+        <div class="d-flex flex-wrap gap-3 mb-2">
+          <a routerLink="/restaurants" class="btn-red">
+            <i class="fas fa-utensils"></i>Voir les restaurants
+          </a>
+          <a routerLink="/tracking" class="btn-play">
+            <div class="pico"><i class="fas fa-play"></i></div>
+            <span>Suivre ma commande</span>
+          </a>
+        </div>
+        <div class="hstats d-flex gap-3 flex-wrap mt-4">
+          <div class="hstat">
+            <span class="snum">{{ statClients() }}<em>+</em></span><small>Clients</small>
+          </div>
+          <div class="sdiv"></div>
+          <div class="hstat">
+            <span class="snum">{{ statDishes() }}<em>+</em></span><small>Plats</small>
+          </div>
+          <div class="sdiv"></div>
+          <div class="hstat">
+            <span class="snum">{{ statRestaurants() }}<em>+</em></span><small>Restaurants</small>
+          </div>
+          <div class="sdiv"></div>
+          <div class="hstat">
+            <span class="snum">{{ statDrivers() }}<em>yr</em></span><small>Livreurs</small>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div style="position:relative;text-align:center;">
+          <div class="rider-wrap">
+            <div class="blob"></div>
+            <div class="speed"><i></i><i></i><i></i></div>
+            <img class="shop" src="img/shop.png" alt="" />
+            <img class="rider" src="img/rider.png" alt="Livreur YallaFood" />
+          </div>
+          <div class="fcard fc1">
+            <div class="fcoi r"><i class="fas fa-fire"></i></div>
+            <div><span class="fcnum">Promo</span><span class="fcsm">-30 % aujourd'hui</span></div>
+          </div>
+          <div class="fcard fc2">
+            <div class="fcoi y"><i class="fas fa-star"></i></div>
+            <div><span class="fcnum">4.9/5</span><span class="fcsm">2k+ reviews</span></div>
+          </div>
+          <div class="fcard fc3">
+            <div class="fcoi g"><i class="fas fa-clock"></i></div>
+            <div><span class="fcnum">20 min</span><span class="fcsm">Livraison rapide</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MARQUEE -->
+<div class="mqsec">
+  <div class="mqtrack">
+    @for (label of data.marqueeItems; track 'a-' + label) {
+      <div class="mqitem"><i class="fas fa-circle"></i>{{ label }}</div>
+    }
+    @for (label of data.marqueeItems; track 'b-' + label) {
+      <div class="mqitem"><i class="fas fa-circle"></i>{{ label }}</div>
+    }
+  </div>
+</div>
+
+<!-- CATEGORY -->
+<section id="category">
+  <div class="container">
+    <div class="text-center mb-5" data-aos="fade-up">
+      <span class="slbl">What We Offer</span>
+      <h2 class="stitle">Browse by <span>Category</span></h2>
+      <div class="sline"></div>
+      <p class="sdesc mx-auto" style="max-width:480px;">
+        From sizzling burgers to exotic world cuisines - find your favourite in our menu
+      </p>
+    </div>
+    <div class="row g-3 justify-content-center">
+      @for (cat of data.homeCategories; track cat.filter) {
+        <div
+          class="col-6 col-sm-4 col-md-3 col-lg-2"
+          data-aos="zoom-in"
+          [attr.data-aos-delay]="cat.delay"
+        >
+          <div
+            class="catcard"
+            [class.active]="activeFilter() === cat.filter"
+            (click)="filterFromCategory(cat.filter)"
+          >
+            <img class="catimg" [src]="cat.image" [alt]="cat.name" />
+            <div class="catnm">{{ cat.name }}</div>
+            <div class="catct">{{ cat.countLabel }}</div>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section id="about">
+  <div class="container">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-5" data-aos="fade-right">
+        <div class="astack">
+          <div class="aexp"><span class="anum">12+</span><small>Years of<br />Excellence</small></div>
+          <div class="amain"><img src="img/about1.jpg" alt="Restaurant" /></div>
+          <div class="asm"><img src="img/about2.jpg" alt="" /></div>
+        </div>
+      </div>
+      <div class="col-lg-7" data-aos="fade-left">
+        <span class="slbl">Our Story</span>
+        <h2 class="stitle text-start">We Invite You to Visit<br />Our <span>Food Restaurant</span></h2>
+        <div class="sline lft"></div>
+        <p class="sdesc mb-4">
+          Founded in 2012, YallaFood began as a small corner joint with a big dream - to serve food
+          that brings people together. Today we're proud to serve thousands of happy customers every
+          week with the same passion that started it all.
+        </p>
+        <div class="mb-4">
+          <div class="fti">
+            <div class="ftico r"><i class="fas fa-leaf"></i></div>
+            <div>
+              <h6>100% Fresh Ingredients</h6>
+              <p>
+                We source locally and sustainably. Every ingredient is hand-picked daily for
+                maximum freshness.
+              </p>
+            </div>
+          </div>
+          <div class="fti">
+            <div class="ftico y"><i class="fas fa-award"></i></div>
+            <div>
+              <h6>Award-Winning Recipes</h6>
+              <p>Our signature recipes have won national culinary awards 5 years in a row.</p>
+            </div>
+          </div>
+          <div class="fti">
+            <div class="ftico g"><i class="fas fa-shipping-fast"></i></div>
+            <div>
+              <h6>Lightning-Fast Delivery</h6>
+              <p>
+                Order online and get hot, fresh food at your door in under 25 minutes, guaranteed.
+              </p>
+            </div>
+          </div>
+        </div>
+        <a routerLink="/restaurants" class="btn-red">
+          <i class="fas fa-book-open"></i>View Full Menu
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MENU -->
+<section id="menu">
+  <div class="container">
+    <div class="text-center mb-5" data-aos="fade-up">
+      <span class="slbl">What's Cooking</span>
+      <h2 class="stitle">Our Delicious <span>Menu</span></h2>
+      <div class="sline"></div>
+    </div>
+    <div class="text-center mb-4" data-aos="fade-up">
+      @for (f of menuFilters; track f.key) {
+        <button
+          type="button"
+          class="filtbtn"
+          [class.active]="activeFilter() === f.key"
+          (click)="setFilter(f.key)"
+        >{{ f.label }}</button>
+      }
+    </div>
+    <div class="row g-4" id="mgrid">
+      @for (item of data.homeMenuItems; track item.title) {
+        <div
+          class="col-sm-6 col-lg-4 mwrap"
+          [class.gone]="!isItemVisible(item.categoryKey)"
+          data-aos="fade-up"
+          [attr.data-aos-delay]="item.delay"
+        >
+          <div class="mcard" (click)="openMenuModal(item)">
+            <div class="mimg">
+              <img [src]="item.image" [alt]="item.title" />
+              @if (item.badgeText) {
+                <div class="mbdg" [class]="item.badgeClass ?? ''">
+                  @if (item.badgeClass === 'hot' && item.badgeText === 'Hot') {
+                    <i class="fas fa-star"></i>
+                  } @else if (item.badgeClass === 'new' || item.badgeText === 'Best Seller') {
+                    <i class="fas fa-star"></i>
+                  }
+                  {{ item.badgeText }}
+                </div>
+              }
+              <div
+                class="mhrt"
+                [style.color]="isFavorite(item.title) ? 'var(--primary)' : '#ccc'"
+                (click)="toggleFavorite($event, item.title)"
+              >
+                <i [class]="isFavorite(item.title) ? 'fas fa-heart' : 'far fa-heart'"></i>
+              </div>
+            </div>
+            <div class="mbody">
+              <div class="mcat">{{ item.categoryLabel }}</div>
+              <div class="mtit">{{ item.title }}</div>
+              <div class="mdesc">{{ item.shortDesc }}</div>
+              <div class="mfoot">
+                <div>
+                  <div class="mprice">
+                    {{ item.priceLabel }}
+                    @if (item.oldPriceLabel) {
+                      <small>{{ item.oldPriceLabel }}</small>
+                    }
+                  </div>
+                  <div class="mstars">
+                    <i class="fas fa-star"></i>
+                    <span style="color:#bbb;font-size:.7rem;"> ({{ item.reviews }})</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="madd"
+                  title="View Details"
+                  (click)="openMenuModal(item, $event)"
+                >
+                  <i class="fas fa-plus"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+    <div class="text-center mt-5">
+      <a routerLink="/restaurants" class="btn-red">
+        <i class="fas fa-th-large"></i>View Full Menu
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- MENU DETAIL POPUP MODAL -->
+<div id="menuPop" [class.open]="!!selectedMenuItem()" (click)="onMenuBackdropClick($event)">
+  @if (selectedMenuItem(); as item) {
+    <div class="mpbox">
+      <button type="button" class="mpclose" id="mpClose" (click)="closeMenuModal()">
+        <i class="fas fa-times"></i>
+      </button>
+      <div class="mpimg"><img id="mpImg" [src]="item.image" [alt]="item.title" /></div>
+      <div class="mpbody">
+        <div id="mpCat">{{ item.categoryLabel }}</div>
+        <div id="mpTitle">{{ item.title }}</div>
+        <div id="mpStars">
+          @for (_ of fullStars(item.rating); track $index) {
+            <i class="fas fa-star"></i>
+          }
+          @for (_ of emptyStars(item.rating); track $index) {
+            <i class="far fa-star"></i>
+          }
+          <span style="color:#bbb;font-size:.78rem;">
+            {{ item.rating }} ({{ item.reviews }} reviews)
+          </span>
+        </div>
+        <div id="mpDesc">{{ item.fullDesc }}</div>
+        <div id="mpPrice">
+          {{ item.priceLabel }}
+          @if (item.oldPriceLabel) {
+            <small style="color:#ccc;text-decoration:line-through;margin-left:8px;font-size:1rem;">
+              {{ item.oldPriceLabel }}
+            </small>
+          }
+        </div>
+        <div class="mpmeta" id="mpMeta">
+          <div class="mpm"><div class="mpmv">{{ item.calories }} kcal</div><div class="mpml">Calories</div></div>
+          <div class="mpm"><div class="mpmv">{{ item.prepTime }} min</div><div class="mpml">Prep Time</div></div>
+          <div class="mpm"><div class="mpmv">{{ item.rating }}/5</div><div class="mpml">Rating</div></div>
+        </div>
+        <div class="mpqty">
+          <button type="button" class="mpqbtn" id="mpMinus" (click)="changeModalQty(-1)">−</button>
+          <span class="mpqnum" id="mpQnum">{{ modalQty() }}</span>
+          <button type="button" class="mpqbtn" id="mpPlus" (click)="changeModalQty(1)">+</button>
+          <span style="font-size:.82rem;color:#aaa;margin-left:9px;">portion</span>
+        </div>
+        <div class="mptags" id="mpTags">
+          @for (tag of item.tags; track tag) {
+            <span class="mptag">{{ tag }}</span>
+          }
+        </div>
+        <button
+          type="button"
+          class="mpaddcart"
+          id="mpAddCart"
+          [style.background]="addedFeedback() ? 'linear-gradient(135deg,var(--green),#1a4a35)' : ''"
+          (click)="addModalItemToCart()"
+        >
+          @if (addedFeedback()) {
+            <i class="fas fa-check"></i> Added to Cart!
+          } @else {
+            <i class="fas fa-shopping-cart"></i> Add to Cart
+          }
+        </button>
+      </div>
+    </div>
+  }
+</div>
+
+<!-- SPECIAL OFFER -->
+<section id="special">
+  <div class="spbg"></div>
+  <div class="container" style="position:relative;z-index:2;">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6" data-aos="fade-right">
+        <div class="sptag"><i class="fas fa-bolt me-1"></i>Limited Time Offer</div>
+        <h2 class="sptitle">Get 30% Off<br />Our Signature<br /><span>Burger</span> Meal</h2>
+        <p class="spdesc">
+          Don't miss our weekend special - grab our award-winning signature burger combo with loaded
+          fries and a premium shake at an unbeatable price.
+        </p>
+        <div class="cdwrap">
+          <div class="cditem"><span class="cdnum" id="cdH">{{ countdownH() }}</span><span class="cdlbl">Hours</span></div>
+          <div class="cditem"><span class="cdnum" id="cdM">{{ countdownM() }}</span><span class="cdlbl">Minutes</span></div>
+          <div class="cditem"><span class="cdnum" id="cdS">{{ countdownS() }}</span><span class="cdlbl">Seconds</span></div>
+        </div>
+        <a routerLink="/restaurants" class="btn-red">
+          <i class="fas fa-shopping-cart"></i>Grab the Deal
+        </a>
+      </div>
+      <div class="col-lg-6" data-aos="fade-left">
+        <div class="spimgw">
+          <div class="spglow"></div>
+          <div class="sppbdg"><span class="old">$24.99</span><span class="np">$17.49</span></div>
+          <img src="img/off-img.jpg" alt="Special Burger" />
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- GALLERY -->
+<section id="gallery">
+  <div class="container">
+    <div class="text-center mb-5" data-aos="fade-up">
+      <span class="slbl">Food Showcase</span>
+      <h2 class="stitle">Let's See Our <span>Fast Food</span></h2>
+      <div class="sline"></div>
+    </div>
+    <div class="ggrid" data-aos="fade-up">
+      @for (g of data.galleryItems; track g.title; let i = $index) {
+        <div class="gitem" (click)="openGallery(i)">
+          <img [src]="g.image" [alt]="g.title" />
+          <div class="gover">
+            <span><i class="fas fa-expand-alt"></i> {{ g.title }}</span>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- GALLERY POPUP -->
+<div id="galPop" [class.open]="galleryOpen()" (click)="onGalleryBackdropClick($event)">
+  <div class="gpbox">
+    <button type="button" class="gpclose" id="gpClose" (click)="closeGallery()">
+      <i class="fas fa-times"></i>
+    </button>
+    <img id="gpImg" [src]="currentGalleryItem().image" [alt]="currentGalleryItem().title" />
+    <div class="gpcap">
+      <h5 id="gpTitle">{{ currentGalleryItem().title }}</h5>
+      <p id="gpDesc">{{ currentGalleryItem().desc }}</p>
+    </div>
+    <div class="gpnav">
+      <button type="button" id="gpPrev" (click)="prevGallery()">
+        <i class="fas fa-chevron-left me-1"></i>Prev
+      </button>
+      <button type="button" id="gpNext" (click)="nextGallery()">
+        Next <i class="fas fa-chevron-right ms-1"></i>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- HISTORY -->
+<section id="history">
+  <div class="container">
+    <div class="text-center mb-5" data-aos="fade-up">
+      <span class="slbl">Our Journey</span>
+      <h2 class="stitle">A History of <span>Restaurant</span></h2>
+      <div class="sline"></div>
+      <p class="sdesc mx-auto" style="max-width:480px;">
+        From humble beginnings to the city's most beloved restaurant - every chapter written with
+        passion.
+      </p>
+    </div>
+    <div class="timeline" data-aos="fade-up">
+      @for (entry of data.timelineEntries; track entry.year) {
+        <div class="tli">
+          <div class="tl-left">
+            <div class="tlyear">{{ entry.year }}</div>
+            <h5>{{ entry.title }}</h5>
+            <p>{{ entry.desc }}</p>
+          </div>
+          <div class="tl-center">
+            <div class="tldot"></div>
+          </div>
+          <div class="tl-right">
+            <div class="tlyear">{{ entry.year }}</div>
+            <h5>{{ entry.title }}</h5>
+            <p>{{ entry.desc }}</p>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- CHEFS -->
+<section id="chefs">
+  <div class="container">
+    <div class="text-center mb-5" data-aos="fade-up">
+      <span class="slbl">The Culinary Team</span>
+      <h2 class="stitle">Meet Our Expert <span>Chefs</span></h2>
+      <div class="sline"></div>
+    </div>
+    <div class="row g-4">
+      @for (chef of data.chefs; track chef.name) {
+        <div class="col-sm-6 col-lg-3" data-aos="fade-up" [attr.data-aos-delay]="chef.delay">
+          <div class="chcard">
+            <div class="chimg">
+              <img [src]="chef.image" [alt]="chef.name" />
+              <div class="chsoc">
+                <a href="#" (click)="$event.preventDefault()"><i class="fab fa-instagram"></i></a>
+                <a href="#" (click)="$event.preventDefault()"><i class="fab fa-facebook-f"></i></a>
+                <a href="#" (click)="$event.preventDefault()"><i class="fab fa-twitter"></i></a>
+              </div>
+            </div>
+            <div class="chbody">
+              <div class="chnm">{{ chef.name }}</div>
+              <div class="chrole">{{ chef.role }}</div>
+              <div class="chexp">{{ chef.experience }}</div>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- HOURS -->
+<section id="hours">
+  <div class="hrsbg"></div>
+  <div class="container" style="position:relative;z-index:2;">
+    <div class="text-center mb-5" data-aos="fade-up">
+      <span class="slbl" style="color:#a5d6bc;">Opening Hours</span>
+      <h2 class="stitle" style="color:#fff;">We're Open <span style="color:var(--secondary);">For You</span></h2>
+      <div class="sline"></div>
+    </div>
+    <div class="row g-4 align-items-start">
+      <div class="col-lg-5" data-aos="fade-right">
+        <div class="hrscard">
+          <div class="hrsrow">
+            <span class="hrsday"><i class="fas fa-calendar-day me-2" style="color:var(--secondary);"></i>Monday - Tuesday</span>
+            <div class="d-flex align-items-center gap-2">
+              <div class="hdot off"></div>
+              <span class="hrstime" style="color:#ff6b6b;">Closed</span>
+            </div>
+          </div>
+          <div class="hrsrow">
+            <span class="hrsday"><i class="fas fa-calendar-day me-2" style="color:var(--secondary);"></i>Wednesday - Thursday</span>
+            <div class="d-flex align-items-center gap-2">
+              <div class="hdot on"></div>
+              <span class="hrstime">09:00 AM - 10:00 PM</span>
+            </div>
+          </div>
+          <div class="hrsrow">
+            <span class="hrsday"><i class="fas fa-calendar-day me-2" style="color:var(--secondary);"></i>Friday</span>
+            <div class="d-flex align-items-center gap-2">
+              <div class="hdot on"></div>
+              <span class="hrstime">09:00 AM - 11:00 PM</span>
+            </div>
+          </div>
+          <div class="hrsrow">
+            <span class="hrsday"><i class="fas fa-calendar-day me-2" style="color:var(--secondary);"></i>Saturday</span>
+            <div class="d-flex align-items-center gap-2">
+              <div class="hdot on"></div>
+              <span class="hrstime">10:00 AM - 11:30 PM</span>
+            </div>
+          </div>
+          <div class="hrsrow">
+            <span class="hrsday"><i class="fas fa-calendar-day me-2" style="color:var(--secondary);"></i>Sunday</span>
+            <div class="d-flex align-items-center gap-2">
+              <div class="hdot on"></div>
+              <span class="hrstime">11:00 AM - 09:00 PM</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-3" data-aos="zoom-in">
+        <div class="hrscta">
+          <i class="fas fa-truck-fast fa-2x mb-3" style="color:rgba(255,255,255,.8);"></i>
+          <h4>Order Online</h4>
+          <p>Get hot food delivered in 25 minutes</p>
+          <a href="#menu" class="btnw" (click)="scrollToSection($event, 'menu')">Order Now →</a>
+        </div>
+      </div>
+      <div class="col-lg-4" data-aos="fade-left">
+        <div class="hrscard">
+          <h5 style="color:#fff;margin-bottom:18px;font-family:'Poppins',sans-serif;font-size:.95rem;font-weight:700;">
+            <i class="fas fa-map-marker-alt me-2" style="color:var(--secondary);"></i>Find Us
+          </h5>
+          <div class="hrsrow"><span class="hrsday"><i class="fas fa-location-dot me-2" style="color:var(--secondary);"></i>Address</span><span class="hrstime" style="font-size:.8rem;">42 Flavor Street, NY</span></div>
+          <div class="hrsrow"><span class="hrsday"><i class="fas fa-phone me-2" style="color:var(--secondary);"></i>Phone</span><span class="hrstime" style="font-size:.8rem;">+1 (800) 123-4567</span></div>
+          <div class="hrsrow"><span class="hrsday"><i class="fas fa-envelope me-2" style="color:var(--secondary);"></i>Email</span><span class="hrstime" style="font-size:.8rem;">hello&#64;yallafood.tn</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TESTIMONIALS -->
+<section id="testimonials">
+  <div class="container">
+    <div class="text-center mb-5" data-aos="fade-up">
+      <span class="slbl">What People Say</span>
+      <h2 class="stitle">Our Customers <span>Feedback</span></h2>
+      <div class="sline"></div>
+    </div>
+    <div #tesSwiperEl class="swiper tesSwiper" data-aos="fade-up">
+      <div class="swiper-wrapper">
+        @for (t of data.testimonials; track t.author) {
+          <div class="swiper-slide">
+            <div class="tescard">
+              <div class="tesq">"</div>
+              <div class="tess">
+                <i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i>
+                <i class="fas fa-star"></i><i class="fas fa-star"></i>
+              </div>
+              <p class="testxt">{{ t.text }}</p>
+              <div class="tesauth">
+                <img [src]="t.image" [alt]="t.author" />
+                <div>
+                  <div class="tesnm">{{ t.author }}</div>
+                  <div class="tesrl">{{ t.role }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+      <div class="swiper-pagination mt-4" style="position:static;"></div>
+    </div>
+  </div>
+</section>
+
+<!-- RESERVATION FORM -->
+<section id="reservation">
+  <div class="container">
+    <div class="text-center mb-5" data-aos="fade-up">
+      <span class="slbl">Book a Table</span>
+      <h2 class="stitle">Make a <span>Reservation</span></h2>
+      <div class="sline"></div>
+      <p class="sdesc mx-auto" style="max-width:480px;">
+        Reserve your table for a memorable dining experience. We recommend booking 24 hours in
+        advance for weekend evenings.
+      </p>
+    </div>
+    <div class="row g-4 align-items-start">
+      <div class="col-lg-4" data-aos="fade-right">
+        <div style="background:var(--dark);border-radius:18px;padding:36px;">
+          <h4 style="color:#fff;font-size:1.3rem;margin-bottom:8px;">Contact Info</h4>
+          <p style="color:rgba(255,255,255,.55);font-size:.85rem;margin-bottom:26px;">
+            We're happy to help you plan the perfect dining experience.
+          </p>
+          <div class="d-flex flex-column gap-3">
+            <div class="d-flex align-items-center gap-3">
+              <div style="width:46px;height:46px;border-radius:11px;background:rgba(232,40,26,.2);display:flex;align-items:center;justify-content:center;color:var(--primary);font-size:1.1rem;flex-shrink:0;">
+                <i class="fas fa-clock"></i>
+              </div>
+              <div>
+                <strong style="display:block;color:#ccc;font-size:.78rem;text-transform:uppercase;letter-spacing:.8px;">Opening Hours</strong>
+                <span style="color:#fff;font-size:.87rem;">Wed - Sun, 9 AM - 11 PM</span>
+              </div>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+              <div style="width:46px;height:46px;border-radius:11px;background:rgba(232,40,26,.2);display:flex;align-items:center;justify-content:center;color:var(--primary);font-size:1.1rem;flex-shrink:0;">
+                <i class="fas fa-phone-alt"></i>
+              </div>
+              <div>
+                <strong style="display:block;color:#ccc;font-size:.78rem;text-transform:uppercase;letter-spacing:.8px;">Call for Booking</strong>
+                <span style="color:#fff;font-size:.87rem;">+1 (800) 123-4567</span>
+              </div>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+              <div style="width:46px;height:46px;border-radius:11px;background:rgba(232,40,26,.2);display:flex;align-items:center;justify-content:center;color:var(--primary);font-size:1.1rem;flex-shrink:0;">
+                <i class="fas fa-users"></i>
+              </div>
+              <div>
+                <strong style="display:block;color:#ccc;font-size:.78rem;text-transform:uppercase;letter-spacing:.8px;">Group Dining</strong>
+                <span style="color:#fff;font-size:.87rem;">Special menus for 10+ guests</span>
+              </div>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+              <div style="width:46px;height:46px;border-radius:11px;background:rgba(232,40,26,.2);display:flex;align-items:center;justify-content:center;color:var(--primary);font-size:1.1rem;flex-shrink:0;">
+                <i class="fas fa-map-marker-alt"></i>
+              </div>
+              <div>
+                <strong style="display:block;color:#ccc;font-size:.78rem;text-transform:uppercase;letter-spacing:.8px;">Location</strong>
+                <span style="color:#fff;font-size:.87rem;">42 Flavor Street, NY</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-8" data-aos="fade-left">
+        <div class="fcard">
+          <div class="row g-3">
+            <div class="col-sm-6"><label class="flbl">Full Name *</label><input type="text" class="fctrl" placeholder="John Doe" /></div>
+            <div class="col-sm-6"><label class="flbl">Phone Number *</label><input type="tel" class="fctrl" placeholder="+1 (800) 000-0000" /></div>
+            <div class="col-sm-6"><label class="flbl">Email Address *</label><input type="email" class="fctrl" placeholder="you@email.com" /></div>
+            <div class="col-sm-6">
+              <label class="flbl">Number of Guests *</label>
+              <select class="fctrl">
+                <option>1 Person</option>
+                <option>2 People</option>
+                <option>3 - 4 People</option>
+                <option>5 - 6 People</option>
+                <option>7 -10 People</option>
+                <option>10+ People</option>
+              </select>
+            </div>
+            <div class="col-sm-6"><label class="flbl">Date *</label><input type="date" class="fctrl" /></div>
+            <div class="col-sm-6">
+              <label class="flbl">Time *</label>
+              <select class="fctrl">
+                <option>09:00 AM</option>
+                <option>10:00 AM</option>
+                <option>11:00 AM</option>
+                <option>12:00 PM</option>
+                <option>01:00 PM</option>
+                <option>02:00 PM</option>
+                <option>06:00 PM</option>
+                <option>07:00 PM</option>
+                <option>08:00 PM</option>
+                <option>09:00 PM</option>
+                <option>10:00 PM</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="flbl">Special Requests</label>
+              <textarea class="fctrl" rows="3" placeholder="Allergies, dietary needs, special occasions..."></textarea>
+            </div>
+            <div class="col-12">
+              <button
+                type="button"
+                class="btn-red w-100 justify-content-center"
+                id="resBtn"
+                [disabled]="resSubmitting()"
+                (click)="submitReservation()"
+              >
+                @if (resSubmitting()) {
+                  <i class="fas fa-spinner fa-spin"></i> Booking...
+                } @else {
+                  <i class="fas fa-calendar-check"></i> Confirm Reservation
+                }
+              </button>
+            </div>
+          </div>
+          <div class="sucmsg" id="resOk" [style.display]="resSuccess() ? 'block' : 'none'">
+            <i class="fas fa-check-circle"></i>
+            <p>Table reserved! We'll confirm via email shortly.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BLOG -->
+<section id="blog">
+  <div class="container">
+    <div class="text-center mb-5" data-aos="fade-up">
+      <span class="slbl">News &amp; Updates</span>
+      <h2 class="stitle">Our Latest <span>Blog</span> Posts</h2>
+      <div class="sline"></div>
+    </div>
+    <div class="row g-4">
+      @for (post of data.blogPosts; track post.title) {
+        <div class="col-md-6 col-lg-4" data-aos="fade-up" [attr.data-aos-delay]="post.delay">
+          <div class="blcard">
+            <div class="blimg">
+              <img [src]="post.image" [alt]="post.title" />
+              <div class="bldatebdg"><span class="bd">{{ post.day }}</span><span class="bm">{{ post.month }}</span></div>
+            </div>
+            <div class="blbody">
+              <div class="bltag">{{ post.tag }}</div>
+              <div class="bltit"><a href="#" (click)="$event.preventDefault()">{{ post.title }}</a></div>
+              <div class="blmeta">
+                <span><i class="fas fa-user"></i>{{ post.author }}</span>
+                <span><i class="fas fa-comment"></i>{{ post.comments }} Comments</span>
+              </div>
+              <a href="#" class="blmore" (click)="$event.preventDefault()">
+                Read More <i class="fas fa-arrow-right"></i>
+              </a>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- NEWSLETTER -->
+<section id="newsletter">
+  <div class="nlbg"></div>
+  <div class="container">
+    <div class="nlw text-center" data-aos="zoom-in">
+      <span class="slbl" style="color:rgba(255,255,255,.7);">Stay Connected</span>
+      <h2 class="mb-3" style="color:#fff;">
+        Subscribe &amp; Get Exclusive <span style="color:var(--secondary);">Deals</span>
+      </h2>
+      <p class="mb-4" style="color:rgba(255,255,255,.78);">
+        Get 15% off your first order plus early access to new menu items
+      </p>
+      <div class="nl-form-wrap">
+        <input
+          class="nlinput"
+          type="email"
+          id="nlEmail"
+          placeholder="Enter your email address..."
+          [(ngModel)]="newsletterEmail"
+        />
+        <button
+          type="button"
+          class="nlbtn"
+          id="nlBtn"
+          [style.background]="nlSubscribed() ? '#4ade80' : ''"
+          [style.color]="nlSubscribed() ? '#222' : ''"
+          (click)="subscribeNewsletter()"
+        >
+          @if (nlSubscribed()) {
+            ✓ Subscribed!
+          } @else {
+            <i class="fas fa-paper-plane me-1"></i>Subscribe
+          }
+        </button>
+      </div>
+      <p style="color:rgba(255,255,255,.45);font-size:.76rem;margin-top:11px;">
+        <i class="fas fa-lock me-1"></i>No spam, unsubscribe anytime.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT FORM -->
+<section id="contact-section">
+  <div class="container">
+    <div class="text-center mb-5" data-aos="fade-up">
+      <span class="slbl">Get In Touch</span>
+      <h2 class="stitle">Contact <span>Us</span></h2>
+      <div class="sline"></div>
+      <p class="sdesc mx-auto" style="max-width:480px;">
+        Have a question, feedback, or want to plan a special event? We'd love to hear from you.
+      </p>
+    </div>
+    <div class="row g-4">
+      <div class="col-lg-4" data-aos="fade-right">
+        <div class="ctdark">
+          <h4>Let's Talk</h4>
+          <p class="ctsub">We typically respond within 2 hours during business hours.</p>
+          <div class="ctitem">
+            <div class="cticon"><i class="fas fa-map-marker-alt"></i></div>
+            <div class="ctinfo"><strong>Address</strong><span>42 Flavor Street, Manhattan,<br />New York, NY 10001</span></div>
+          </div>
+          <div class="ctitem">
+            <div class="cticon"><i class="fas fa-phone-alt"></i></div>
+            <div class="ctinfo"><strong>Phone</strong><span>+1 (800) 123-4567</span></div>
+          </div>
+          <div class="ctitem">
+            <div class="cticon"><i class="fas fa-envelope"></i></div>
+            <div class="ctinfo"><strong>Email</strong><span>hello&#64;yallafood.tn</span></div>
+          </div>
+          <div class="ctitem">
+            <div class="cticon"><i class="fas fa-clock"></i></div>
+            <div class="ctinfo"><strong>Working Hours</strong><span>Wed - Sun: 9 AM - 11 PM</span></div>
+          </div>
+          <div class="ctsocrow">
+            <a href="#" (click)="$event.preventDefault()"><i class="fab fa-facebook-f"></i></a>
+            <a href="#" (click)="$event.preventDefault()"><i class="fab fa-instagram"></i></a>
+            <a href="#" (click)="$event.preventDefault()"><i class="fab fa-twitter"></i></a>
+            <a href="#" (click)="$event.preventDefault()"><i class="fab fa-youtube"></i></a>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-8" data-aos="fade-left">
+        <div class="fcard">
+          <div class="row g-3">
+            <div class="col-sm-6"><label class="flbl">Your Name *</label><input type="text" class="fctrl" placeholder="John Doe" /></div>
+            <div class="col-sm-6"><label class="flbl">Email Address *</label><input type="email" class="fctrl" placeholder="you@email.com" /></div>
+            <div class="col-sm-6"><label class="flbl">Phone Number</label><input type="tel" class="fctrl" placeholder="+1 (800) 000-0000" /></div>
+            <div class="col-sm-6">
+              <label class="flbl">Subject *</label>
+              <select class="fctrl">
+                <option>General Inquiry</option>
+                <option>Catering &amp; Events</option>
+                <option>Feedback</option>
+                <option>Partnership</option>
+                <option>Media &amp; Press</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="flbl">Message *</label>
+              <textarea class="fctrl" rows="5" placeholder="Write your message here..."></textarea>
+            </div>
+            <div class="col-12">
+              <button
+                type="button"
+                class="btn-red"
+                id="ctcBtn"
+                [disabled]="ctcSubmitting()"
+                (click)="submitContact()"
+              >
+                @if (ctcSubmitting()) {
+                  <i class="fas fa-spinner fa-spin"></i> Sending...
+                } @else {
+                  <i class="fas fa-paper-plane"></i> Send Message
+                }
+              </button>
+            </div>
+          </div>
+          <div class="sucmsg" id="ctcOk" [style.display]="ctcSuccess() ? 'block' : 'none'">
+            <i class="fas fa-check-circle"></i>
+            <p>Message sent! We'll reply within 2 hours.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Back to top -->
+<button type="button" id="btt" [class.show]="showBackToTop()" (click)="scrollToTop()">
+  <i class="fas fa-chevron-up"></i>
+</button>
