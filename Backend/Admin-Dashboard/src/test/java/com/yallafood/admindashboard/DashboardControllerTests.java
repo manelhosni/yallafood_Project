@@ -76,7 +76,7 @@ class DashboardControllerTests {
                         0,
                         List.of(new PlatAdminDto(
                                 "dish-1", "category-1", "Brik", "Brik à l'œuf", 4.5,
-                                null, true, 10, "gluten")))))));
+                                "/menus/plats/dish-1/image", true, 10, "gluten")))))));
 
         mockMvc.perform(get("/menus"))
                 .andExpect(status().isOk())
@@ -84,7 +84,53 @@ class DashboardControllerTests {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Menu tunisien")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Entrées")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Brik")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("4.50 TND")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("4.50 TND")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "src=\"/plats/dish-1/image\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Image URL"))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("name=\"image\""))))
+    }
+
+    @Test
+    void createsDishWithoutImageFromAdminForm() throws Exception {
+        mockMvc.perform(post("/menus/menu-1/plats")
+                        .with(csrf())
+                        .param("categorieIds", "category-1")
+                        .param("nom", "Brik")
+                        .param("prix", "4.5")
+                        .param("disponible", "true")
+                        .param("tempsPreparation", "10"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/menus"));
+
+        verify(menuAdminService).createPlat(
+                "menu-1", List.of("category-1"), "Brik", null, 4.5, true, 10, null);
+    }
+
+    @Test
+    void updatesDishWithoutImageFromAdminForm() throws Exception {
+        mockMvc.perform(post("/menus/menu-1/plats/dish-1/update")
+                        .with(csrf())
+                        .param("categorieIds", "category-1")
+                        .param("nom", "Brik")
+                        .param("prix", "4.5")
+                        .param("disponible", "true")
+                        .param("tempsPreparation", "10"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/menus"));
+
+        verify(menuAdminService).updatePlat(
+                org.mockito.ArgumentMatchers.eq("menu-1"),
+                org.mockito.ArgumentMatchers.eq("dish-1"),
+                org.mockito.ArgumentMatchers.eq(List.of("category-1")),
+                org.mockito.ArgumentMatchers.eq("Brik"),
+                org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.eq(4.5),
+                org.mockito.ArgumentMatchers.eq(true),
+                org.mockito.ArgumentMatchers.eq(10),
+                org.mockito.ArgumentMatchers.isNull());
     }
 
     @Test
@@ -131,7 +177,18 @@ class DashboardControllerTests {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/menus"));
 
-        verify(menuAdminService).createMenu(1, "Menu du jour", "Plats de saison", "BROUILLON");
+        verify(menuAdminService).createMenu(1, "Menu du jour", "Plats de saison", "BROUILLON", null);
+    }
+
+    @Test
+    void createsCategoryFromStandaloneCatalog() throws Exception {
+        mockMvc.perform(post("/categories").with(csrf())
+                        .param("nom", "Entrées")
+                        .param("ordre", "0"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/menus"));
+
+        verify(menuAdminService).createCategorie("Entrées", 0);
     }
 
     @Test

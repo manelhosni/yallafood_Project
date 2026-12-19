@@ -28,6 +28,45 @@ export interface RestaurantRecord {
   disponible: boolean;
 }
 
+export interface MenuRecord {
+  id: string;
+  restaurantId: number;
+  nom: string;
+  description: string | null;
+  statut: 'BROUILLON' | 'ACTIF' | 'INACTIF';
+  categorieIds: string[];
+}
+
+export interface MenuCategoryRecord {
+  id: string;
+  menuId?: string | null;
+  nom: string;
+  ordre: number;
+}
+
+export interface MenuDishRecord {
+  id: string;
+  menuId?: string | null;
+  categorieIds: string[];
+  nom: string;
+  description: string | null;
+  prix: number;
+  imageUrl: string | null;
+  disponible: boolean;
+  tempsPreparation: number;
+  allergenes: string | null;
+}
+
+export interface MenuCategoryWithDishes {
+  categorie: MenuCategoryRecord;
+  plats: MenuDishRecord[];
+}
+
+export interface CompleteMenuRecord {
+  menu: MenuRecord;
+  categories: MenuCategoryWithDishes[];
+}
+
 export interface CartItem {
   n: string;
   p: number;

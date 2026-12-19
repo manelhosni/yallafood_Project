@@ -6,8 +6,11 @@
     <meta name="theme-color" content="#fff6ec">
     <title>YallaFood | Menus & plats</title>
     <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+    <link rel="stylesheet" th:href="@{/css/menus-experience.css}">
+    <script th:src="@{/js/menus-experience.js}" defer></script>
 </head>
-<body>
+<body class="menus-page">
+<div class="scroll-progress" aria-hidden="true"></div>
 <div class="app-shell">
     <aside class="sidebar">
         <a class="brand" href="/" aria-label="YallaFood administration">
@@ -60,6 +63,29 @@
                 <p>Gérez les menus, catégories et plats de vos restaurants.</p>
             </div>
             <a class="date-filter" href="#menus"><span>＋</span> Gérer le catalogue</a>
+        </section>
+
+        <section class="menu-hero" aria-label="Aperçu du catalogue">
+            <div class="hero-glow" aria-hidden="true"></div>
+            <div class="hero-floaters" aria-hidden="true">
+                <span style="--x:41%;--y:16%;--d:0s;--s:2rem" data-depth="26">🥘</span>
+                <span style="--x:48%;--y:58%;--d:-2s;--s:1.5rem" data-depth="14">🌶️</span>
+                <span style="--x:54%;--y:14%;--d:-4s;--s:1.7rem" data-depth="20">🍋</span>
+                <span style="--x:58%;--y:60%;--d:-1s;--s:2rem" data-depth="32">🥙</span>
+            </div>
+            <div class="hero-copy">
+                <span class="hero-tag">LE CATALOGUE EN DIRECT</span>
+                <strong>Votre carte, vivante et appétissante.</strong>
+            </div>
+            <ul class="hero-stats">
+                <li><b data-stat="menus">0</b><span>menus</span></li>
+                <li><b data-stat="categories">0</b><span>catégories</span></li>
+                <li><b data-stat="plats">0</b><span>plats</span></li>
+                <li class="hero-ring" data-stat-ring>
+                    <svg viewBox="0 0 36 36" aria-hidden="true"><circle class="ring-bg" cx="18" cy="18" r="15.5"/><circle class="ring-fg" cx="18" cy="18" r="15.5"/></svg>
+                    <b data-stat="dispo">0</b><span>% dispo</span>
+                </li>
+            </ul>
         </section>
 
         <div th:replace="~{dashboard :: menuManagement}"></div>

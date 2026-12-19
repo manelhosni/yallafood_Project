@@ -6,6 +6,8 @@ import com.yallafood.admindashboard.service.MenuAdminService;
 import com.yallafood.admindashboard.service.RestaurantAdminService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -58,9 +60,10 @@ public class DashboardController {
             @org.springframework.web.bind.annotation.RequestParam String nom,
             @org.springframework.web.bind.annotation.RequestParam(required = false) String description,
             @org.springframework.web.bind.annotation.RequestParam String statut,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) List<String> categorieIds,
             RedirectAttributes redirectAttributes) {
         return performMenuAction(
-                () -> menuService.createMenu(restaurantId, nom, description, statut),
+                () -> menuService.createMenu(restaurantId, nom, description, statut, categorieIds),
                 "Menu créé avec succès.",
                 redirectAttributes);
     }
@@ -72,9 +75,10 @@ public class DashboardController {
             @org.springframework.web.bind.annotation.RequestParam String nom,
             @org.springframework.web.bind.annotation.RequestParam(required = false) String description,
             @org.springframework.web.bind.annotation.RequestParam String statut,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) List<String> categorieIds,
             RedirectAttributes redirectAttributes) {
         return performMenuAction(
-                () -> menuService.updateMenu(id, restaurantId, nom, description, statut),
+                () -> menuService.updateMenu(id, restaurantId, nom, description, statut, categorieIds),
                 "Menu modifié avec succès.",
                 redirectAttributes);
     }
@@ -85,14 +89,13 @@ public class DashboardController {
                 () -> menuService.deleteMenu(id), "Menu et contenu supprimés.", redirectAttributes);
     }
 
-    @PostMapping("/menus/{menuId}/categories")
+    @PostMapping("/categories")
     public String createCategorie(
-            @PathVariable String menuId,
             @org.springframework.web.bind.annotation.RequestParam String nom,
             @org.springframework.web.bind.annotation.RequestParam int ordre,
             RedirectAttributes redirectAttributes) {
         return performMenuAction(
-                () -> menuService.createCategorie(menuId, nom, ordre),
+                () -> menuService.createCategorie(nom, ordre),
                 "Catégorie créée avec succès.",
                 redirectAttributes);
     }
@@ -113,44 +116,57 @@ public class DashboardController {
     public String deleteCategorie(@PathVariable String id, RedirectAttributes redirectAttributes) {
         return performMenuAction(
                 () -> menuService.deleteCategorie(id),
-                "Catégorie et plats supprimés.",
+                "Cat?gorie supprim?e.",
                 redirectAttributes);
     }
 
-    @PostMapping("/categories/{categorieId}/plats")
+    @PostMapping("/menus/{menuId}/plats")
     public String createPlat(
-            @PathVariable String categorieId,
+            @PathVariable String menuId,
+            @org.springframework.web.bind.annotation.RequestParam List<String> categorieIds,
             @org.springframework.web.bind.annotation.RequestParam String nom,
             @org.springframework.web.bind.annotation.RequestParam(required = false) String description,
             @org.springframework.web.bind.annotation.RequestParam double prix,
-            @org.springframework.web.bind.annotation.RequestParam(required = false) String imageUrl,
             @org.springframework.web.bind.annotation.RequestParam(defaultValue = "false") boolean disponible,
             @org.springframework.web.bind.annotation.RequestParam int tempsPreparation,
             @org.springframework.web.bind.annotation.RequestParam(required = false) String allergenes,
             RedirectAttributes redirectAttributes) {
         return performMenuAction(
                 () -> menuService.createPlat(
-                        categorieId, nom, description, prix, imageUrl, disponible, tempsPreparation, allergenes),
+                        menuId, categorieIds, nom, description, prix, disponible, tempsPreparation, allergenes),
                 "Plat créé avec succès.",
                 redirectAttributes);
     }
 
-    @PostMapping("/plats/{id}/update")
+    @PostMapping("/menus/{menuId}/plats/{id}/update")
     public String updatePlat(
+            @PathVariable String menuId,
             @PathVariable String id,
+            @org.springframework.web.bind.annotation.RequestParam List<String> categorieIds,
             @org.springframework.web.bind.annotation.RequestParam String nom,
             @org.springframework.web.bind.annotation.RequestParam(required = false) String description,
             @org.springframework.web.bind.annotation.RequestParam double prix,
-            @org.springframework.web.bind.annotation.RequestParam(required = false) String imageUrl,
             @org.springframework.web.bind.annotation.RequestParam(defaultValue = "false") boolean disponible,
             @org.springframework.web.bind.annotation.RequestParam int tempsPreparation,
             @org.springframework.web.bind.annotation.RequestParam(required = false) String allergenes,
             RedirectAttributes redirectAttributes) {
         return performMenuAction(
                 () -> menuService.updatePlat(
-                        id, nom, description, prix, imageUrl, disponible, tempsPreparation, allergenes),
+                        menuId, id, categorieIds, nom, description, prix, disponible, tempsPreparation, allergenes),
                 "Plat modifié avec succès.",
                 redirectAttributes);
+    }
+
+    @GetMapping("/plats/{id}/image")
+    public ResponseEntity<byte[]> getPlatImage(@PathVariable String id) {
+        ResponseEntity<byte[]> image = menuService.getPlatImage(id);
+        HttpHeaders headers = new HttpHeaders();
+        if (image.getHeaders().getContentType() != null) {
+            headers.setContentType(image.getHeaders().getContentType());
+        }
+        headers.set("X-Content-Type-Options", "nosniff");
+        headers.setCacheControl("no-cache");
+        return ResponseEntity.status(image.getStatusCode()).headers(headers).body(image.getBody());
     }
 
     @PostMapping("/plats/{id}/delete")
@@ -312,11 +328,14 @@ public class DashboardController {
     private void populateMenus(Model model) {
         try {
             model.addAttribute("menuViews", menuService.getMenus());
+            model.addAttribute("categories", menuService.getCategories());
         } catch (ResourceAccessException exception) {
             model.addAttribute("menuViews", List.of());
+            model.addAttribute("categories", List.of());
             model.addAttribute("menuLoadError", "Impossible de joindre l'API Gateway ou le Menu-Service.");
         } catch (RestClientResponseException exception) {
             model.addAttribute("menuViews", List.of());
+            model.addAttribute("categories", List.of());
             model.addAttribute("menuLoadError", "Le Menu-Service a refusé la lecture des menus (HTTP "
                     + exception.getStatusCode().value() + "). Vérifiez ses rôles et sa disponibilité.");
         }
@@ -328,6 +347,12 @@ public class DashboardController {
             action.run();
             redirectAttributes.addFlashAttribute("menuSuccessMessage", successMessage);
         } catch (RestClientResponseException exception) {
+            if (exception.getStatusCode() == HttpStatus.CONFLICT) {
+                redirectAttributes.addFlashAttribute(
+                        "menuError",
+                        "Cette catégorie est utilisée. Retirez d'abord les plats de cette association avant de dissocier ou supprimer la catégorie.");
+                return "redirect:/menus";
+            }
             String message = exception.getStatusCode() == HttpStatus.NOT_FOUND
                     ? "La ressource demandée n'existe plus."
                     : "Le Menu-Service a refusé l'opération (HTTP " + exception.getStatusCode().value()

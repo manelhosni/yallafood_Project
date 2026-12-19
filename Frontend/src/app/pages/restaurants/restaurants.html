@@ -34,7 +34,11 @@
               />
               <div class="p-4">
                 <div class="d-flex justify-content-between align-items-start gap-2">
-                  <h2 class="h4 mb-2">{{ restaurant.nom }}</h2>
+                  <h2 class="h4 mb-2">
+                    <a class="text-reset text-decoration-none" [routerLink]="['/restaurant', restaurant.id]">
+                      {{ restaurant.nom }}
+                    </a>
+                  </h2>
                   <span class="yf-chip" [class.ok]="restaurant.disponible" [class.hot]="!restaurant.disponible">
                     {{ restaurant.disponible ? 'Ouvert' : 'Fermé' }}
                   </span>
@@ -50,6 +54,9 @@
                 @if (!restaurant.disponible) {
                   <p class="text-danger mt-3 mb-0" role="status">Les commandes ne sont pas disponibles actuellement.</p>
                 }
+                <a class="btn-red d-inline-flex mt-3" [routerLink]="['/restaurant', restaurant.id]">
+                  Voir le menu
+                </a>
               </div>
             </article>
           </div>

@@ -1,12 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Component, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { EMPTY, catchError, interval, startWith, switchMap } from 'rxjs';
 import { RestaurantRecord } from '../../models/yalla.models';
 import { RestaurantApiService } from '../../services/restaurant-api.service';
 
 @Component({
   selector: 'app-restaurants',
+  imports: [RouterLink],
   templateUrl: './restaurants.html',
 })
 export class RestaurantsComponent implements OnInit {

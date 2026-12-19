@@ -5,6 +5,7 @@ import com.yallafood.admindashboard.dto.MenuAdminDto;
 import com.yallafood.admindashboard.dto.MenuAdminView;
 import com.yallafood.admindashboard.dto.PlatAdminDto;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
@@ -76,21 +77,48 @@ public class MenuAdminService {
         return views;
     }
 
-    public void createMenu(Integer restaurantId, String nom, String description, String statut) {
+    public List<CategorieAdminDto> getCategories() {
+        List<CategoryRecord> categories = restClient.get()
+                .uri("/menus/categories")
+                .retrieve()
+                .body(new org.springframework.core.ParameterizedTypeReference<List<CategoryRecord>>() { });
+        if (categories == null) {
+            return List.of();
+        }
+        return categories.stream()
+                .map(category -> new CategorieAdminDto(
+                        category.id(), category.menuId(), category.nom(), category.ordre(), List.of()))
+                .toList();
+    }
+
+    public void createMenu(
+            Integer restaurantId,
+            String nom,
+            String description,
+            String statut,
+            List<String> categorieIds) {
         Map<String, Object> body = new HashMap<>();
         body.put("restaurantId", restaurantId);
         body.put("nom", nom);
         body.put("description", description);
         body.put("statut", statut);
+        body.put("categorieIds", categorieIds == null ? List.of() : categorieIds);
         restClient.post().uri("/menus").body(body).retrieve().toBodilessEntity();
     }
 
-    public void updateMenu(String id, Integer restaurantId, String nom, String description, String statut) {
+    public void updateMenu(
+            String id,
+            Integer restaurantId,
+            String nom,
+            String description,
+            String statut,
+            List<String> categorieIds) {
         Map<String, Object> body = new HashMap<>();
         body.put("restaurantId", restaurantId);
         body.put("nom", nom);
         body.put("description", description);
         body.put("statut", statut);
+        body.put("categorieIds", categorieIds == null ? List.of() : categorieIds);
         restClient.put().uri("/menus/{id}", id).body(body).retrieve().toBodilessEntity();
     }
 
@@ -98,8 +126,8 @@ public class MenuAdminService {
         restClient.delete().uri("/menus/{id}", id).retrieve().toBodilessEntity();
     }
 
-    public void createCategorie(String menuId, String nom, int ordre) {
-        restClient.post().uri("/menus/{id}/categories", menuId)
+    public void createCategorie(String nom, int ordre) {
+        restClient.post().uri("/menus/categories")
                 .body(Map.of("nom", nom, "ordre", ordre)).retrieve().toBodilessEntity();
     }
 
@@ -112,32 +140,36 @@ public class MenuAdminService {
         restClient.delete().uri("/menus/categories/{id}", id).retrieve().toBodilessEntity();
     }
 
-    public void createPlat(
-            String categorieId,
+    public String createPlat(
+            String menuId,
+            List<String> categorieIds,
             String nom,
             String description,
             double prix,
-            String imageUrl,
             boolean disponible,
             int tempsPreparation,
             String allergenes) {
-        Map<String, Object> body = platBody(
-                nom, description, prix, imageUrl, disponible, tempsPreparation, allergenes);
-        restClient.post().uri("/menus/categories/{id}/plats", categorieId)
-                .body(body).retrieve().toBodilessEntity();
+        Map<String, Object> body = platBody(nom, description, prix, disponible, tempsPreparation, allergenes);
+        body.put("categorieIds", categorieIds);
+        PlatAdminDto created = restClient.post().uri("/menus/{id}/plats", menuId)
+                .body(body).retrieve().body(PlatAdminDto.class);
+        return requireCreatedId(created);
     }
 
     public void updatePlat(
+            String menuId,
             String id,
+            List<String> categorieIds,
             String nom,
             String description,
             double prix,
-            String imageUrl,
             boolean disponible,
             int tempsPreparation,
             String allergenes) {
-        restClient.put().uri("/menus/plats/{id}", id)
-                .body(platBody(nom, description, prix, imageUrl, disponible, tempsPreparation, allergenes))
+        Map<String, Object> body = platBody(nom, description, prix, disponible, tempsPreparation, allergenes);
+        body.put("categorieIds", categorieIds);
+        restClient.put().uri("/menus/{menuId}/plats/{id}", menuId, id)
+                .body(body)
                 .retrieve().toBodilessEntity();
     }
 
@@ -145,11 +177,22 @@ public class MenuAdminService {
         restClient.delete().uri("/menus/plats/{id}", id).retrieve().toBodilessEntity();
     }
 
+    public ResponseEntity<byte[]> getPlatImage(String id) {
+        return restClient.get().uri("/menus/plats/{id}/image", id)
+                .retrieve().toEntity(byte[].class);
+    }
+
+    private static String requireCreatedId(PlatAdminDto created) {
+        if (created == null || created.id() == null) {
+            throw new IllegalStateException("Le Menu-Service n'a pas renvoyé l'identifiant du plat créé.");
+        }
+        return created.id();
+    }
+
     private static Map<String, Object> platBody(
             String nom,
             String description,
             double prix,
-            String imageUrl,
             boolean disponible,
             int tempsPreparation,
             String allergenes) {
@@ -157,7 +200,6 @@ public class MenuAdminService {
         body.put("nom", nom);
         body.put("description", description);
         body.put("prix", prix);
-        body.put("imageUrl", imageUrl);
         body.put("disponible", disponible);
         body.put("tempsPreparation", tempsPreparation);
         body.put("allergenes", allergenes);
@@ -174,5 +216,8 @@ public class MenuAdminService {
     }
 
     private record CategorieCompleteDto(CategorieAdminDto categorie, List<PlatAdminDto> plats) {
+    }
+
+    private record CategoryRecord(String id, String menuId, String nom, int ordre) {
     }
 }

@@ -4,6 +4,9 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Document(collection = "plats")
 public class Plat {
 
@@ -11,7 +14,12 @@ public class Plat {
     private String id;
 
     @Indexed
+    private String menuId;
+
+    // Kept to read dishes created before categories became reusable.
     private String categorieId;
+    @Indexed
+    private List<String> categorieIds = new ArrayList<>();
 
     private String nom;
     private String description;
@@ -43,6 +51,27 @@ public class Plat {
         this.allergenes = allergenes;
     }
 
+    public Plat(
+            String menuId,
+            List<String> categorieIds,
+            String nom,
+            String description,
+            double prix,
+            String imageUrl,
+            Boolean disponible,
+            int tempsPreparation,
+            String allergenes) {
+        this.menuId = menuId;
+        setCategorieIds(categorieIds);
+        this.nom = nom;
+        this.description = description;
+        this.prix = prix;
+        this.imageUrl = imageUrl;
+        this.disponible = disponible == null || disponible;
+        this.tempsPreparation = tempsPreparation;
+        this.allergenes = allergenes;
+    }
+
     public String getId() {
         return id;
     }
@@ -57,6 +86,25 @@ public class Plat {
 
     public void setCategorieId(String categorieId) {
         this.categorieId = categorieId;
+    }
+
+    public String getMenuId() {
+        return menuId;
+    }
+
+    public void setMenuId(String menuId) {
+        this.menuId = menuId;
+    }
+
+    public List<String> getCategorieIds() {
+        if (categorieIds == null || categorieIds.isEmpty()) {
+            return categorieId == null ? List.of() : List.of(categorieId);
+        }
+        return categorieIds;
+    }
+
+    public void setCategorieIds(List<String> categorieIds) {
+        this.categorieIds = categorieIds == null ? new ArrayList<>() : new ArrayList<>(categorieIds);
     }
 
     public String getNom() {

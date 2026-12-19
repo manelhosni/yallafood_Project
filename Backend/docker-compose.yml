@@ -1,0 +1,182 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: yallafood-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-restaurant_db}
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_NAME:-restaurant_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - yallafood-network
+
+  mongodb:
+    image: mongo:7
+    container_name: yallafood-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - yallafood-network
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: yallafood-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-yallafood}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-yallafood-local}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - yallafood-network
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.2.5
+    container_name: yallafood-keycloak
+    command: start-dev --import-realm
+    restart: unless-stopped
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?Set KEYCLOAK_ADMIN in Backend/.env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in Backend/.env}
+      KC_HTTP_PORT: 8080
+      KC_HOSTNAME: http://localhost:8089
+    ports:
+      - "8089:8080"
+    volumes:
+      - ./keycloak/yallafood-realm.json:/opt/keycloak/data/import/yallafood-realm.json:ro
+      - keycloak-data:/opt/keycloak/data
+    networks:
+      - yallafood-network
+
+  eureka-server:
+    image: ${DOCKERHUB_USERNAME:-yallafood}/eureka-server:1.0
+    build:
+      context: .
+      dockerfile: Eureka-Server/Dockerfile
+    container_name: yallafood-eureka-server
+    restart: unless-stopped
+    ports:
+      - "8761:8761"
+    networks:
+      - yallafood-network
+
+  restaurant-service:
+    image: ${DOCKERHUB_USERNAME:-yallafood}/restaurant-service:1.0
+    build:
+      context: .
+      dockerfile: Microservices/Restaurant-Service/Dockerfile
+    container_name: yallafood-restaurant-service
+    restart: unless-stopped
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+      KEYCLOAK_ISSUER_URI: http://localhost:8089/realms/yallafood
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/yallafood/protocol/openid-connect/certs
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-restaurant_db}
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-yallafood}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-yallafood-local}
+    depends_on:
+      eureka-server:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - yallafood-network
+
+  menu-service:
+    image: ${DOCKERHUB_USERNAME:-yallafood}/menu-service:1.0
+    build:
+      context: .
+      dockerfile: Microservices/Menu-Service/Dockerfile
+    container_name: yallafood-menu-service
+    restart: unless-stopped
+    ports:
+      - "8085:8085"
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+      KEYCLOAK_ISSUER_URI: http://localhost:8089/realms/yallafood
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/yallafood/protocol/openid-connect/certs
+      SPRING_DATA_MONGODB_URI: mongodb://mongodb:27017/MenuDB
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-yallafood}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-yallafood-local}
+    depends_on:
+      eureka-server:
+        condition: service_started
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - yallafood-network
+
+  api-gateway:
+    image: ${DOCKERHUB_USERNAME:-yallafood}/api-gateway:1.0
+    build:
+      context: .
+      dockerfile: API-Gateway/Dockerfile
+    container_name: yallafood-api-gateway
+    restart: unless-stopped
+    ports:
+      - "8087:8087"
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+      KEYCLOAK_ISSUER_URI: http://localhost:8089/realms/yallafood
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/yallafood/protocol/openid-connect/certs
+    depends_on:
+      eureka-server:
+        condition: service_started
+    networks:
+      - yallafood-network
+
+volumes:
+  postgres-data:
+  mongodb-data:
+  rabbitmq-data:
+  keycloak-data:
+
+networks:
+  yallafood-network:
+    driver: bridge

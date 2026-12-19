@@ -5,6 +5,8 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
+import java.util.List;
+
 public record PlatRequest(
         @NotBlank(message = "Le nom du plat est obligatoire.")
         @Size(max = 150, message = "Le nom du plat ne peut pas dépasser 150 caractères.")
@@ -19,5 +21,18 @@ public record PlatRequest(
         @PositiveOrZero(message = "Le temps de préparation doit être supérieur ou égal à zéro.")
         int tempsPreparation,
         @Size(max = 500, message = "La liste des allergènes ne peut pas dépasser 500 caractères.")
-        String allergenes) {
+        String allergenes,
+        @Size(max = 50, message = "Un plat ne peut pas contenir plus de 50 catégories.")
+        List<String> categorieIds) {
+
+    public PlatRequest(
+            String nom,
+            String description,
+            double prix,
+            String imageUrl,
+            Boolean disponible,
+            int tempsPreparation,
+            String allergenes) {
+        this(nom, description, prix, imageUrl, disponible, tempsPreparation, allergenes, null);
+    }
 }

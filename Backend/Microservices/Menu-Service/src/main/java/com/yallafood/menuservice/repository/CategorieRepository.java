@@ -8,5 +8,5 @@ import java.util.List;
 public interface CategorieRepository extends MongoRepository<Categorie, String> {
     List<Categorie> findByMenuIdOrderByOrdreAsc(String menuId);
 
-    void deleteByMenuId(String menuId);
+    List<Categorie> findAllByOrderByOrdreAsc();
 }

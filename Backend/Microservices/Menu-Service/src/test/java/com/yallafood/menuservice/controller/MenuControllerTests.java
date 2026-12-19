@@ -2,14 +2,18 @@ package com.yallafood.menuservice.controller;
 
 import com.yallafood.menuservice.client.RestaurantClient;
 import com.yallafood.menuservice.dto.MenuRequest;
+import com.yallafood.menuservice.dto.CategorieRequest;
+import com.yallafood.menuservice.dto.PlatRequest;
 import com.yallafood.menuservice.dto.RestaurantResponse;
 import com.yallafood.menuservice.entity.Categorie;
 import com.yallafood.menuservice.entity.Menu;
+import com.yallafood.menuservice.entity.Plat;
 import com.yallafood.menuservice.entity.StatutMenu;
 import com.yallafood.menuservice.messaging.MenuEventPublisher;
 import com.yallafood.menuservice.repository.CategorieRepository;
 import com.yallafood.menuservice.repository.MenuRepository;
 import com.yallafood.menuservice.repository.PlatRepository;
+import com.yallafood.menuservice.service.PlatImageStorageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -20,6 +24,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -33,6 +38,7 @@ class MenuControllerTests {
     private PlatRepository platRepository;
     private RestaurantClient restaurantClient;
     private MenuEventPublisher eventPublisher;
+    private PlatImageStorageService platImageStorageService;
     private MenuController controller;
 
     @BeforeEach
@@ -42,8 +48,10 @@ class MenuControllerTests {
         platRepository = mock(PlatRepository.class);
         restaurantClient = mock(RestaurantClient.class);
         eventPublisher = mock(MenuEventPublisher.class);
+        platImageStorageService = mock(PlatImageStorageService.class);
         controller = new MenuController(
-                menuRepository, categorieRepository, platRepository, restaurantClient, eventPublisher);
+                menuRepository, categorieRepository, platRepository,
+                restaurantClient, eventPublisher, platImageStorageService);
     }
 
     @Test
@@ -61,6 +69,48 @@ class MenuControllerTests {
         assertEquals(StatutMenu.BROUILLON, result.getStatut());
         verify(restaurantClient).findById(1);
         verify(menuRepository).save(any(Menu.class));
+    }
+
+    @Test
+    void createsStandaloneCategory() {
+        when(categorieRepository.save(any(Categorie.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Categorie created = controller.createCategorie(new CategorieRequest("Entrées", 0));
+
+        assertEquals("Entrées", created.getNom());
+        assertNull(created.getMenuId());
+    }
+
+    @Test
+    void associatesStandaloneCategoryWithMenu() {
+        Menu menu = new Menu(1, "Menu du jour", null, StatutMenu.ACTIF);
+        menu.setId("menu-1");
+        Categorie categorie = new Categorie("Entrées", 0);
+        categorie.setId("category-1");
+        when(menuRepository.findById("menu-1")).thenReturn(Optional.of(menu));
+        when(categorieRepository.findById("category-1")).thenReturn(Optional.of(categorie));
+        when(categorieRepository.findByMenuIdOrderByOrdreAsc("menu-1")).thenReturn(List.of());
+        when(menuRepository.save(any(Menu.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Menu updated = controller.associateCategoriesWithMenu("menu-1", List.of("category-1"));
+
+        assertEquals(List.of("category-1"), updated.getCategorieIds());
+    }
+
+    @Test
+    void refusesToDeleteCategoryWhileItIsAssociated() {
+        Categorie categorie = new Categorie("Entrées", 0);
+        categorie.setId("category-1");
+        Menu menu = new Menu(1, "Menu du jour", null, StatutMenu.ACTIF);
+        menu.setCategorieIds(List.of("category-1"));
+        when(categorieRepository.findById("category-1")).thenReturn(Optional.of(categorie));
+        when(menuRepository.findByCategorieIdsContaining("category-1")).thenReturn(List.of(menu));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class, () -> controller.deleteCategorie("category-1"));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        verify(categorieRepository, org.mockito.Mockito.never()).delete(categorie);
     }
 
     @Test
@@ -90,7 +140,78 @@ class MenuControllerTests {
     }
 
     @Test
-    void deletingMenuRemovesItsDishesAndCategories() {
+    void updatingDishWithoutImageUrlPreservesItsStoredImage() {
+        Plat plat = new Plat("category-1", "Brik", "Description", 4.5,
+                "/menus/plats/dish-1/image", true, 10, "gluten");
+        plat.setId("dish-1");
+        when(platRepository.findById("dish-1")).thenReturn(Optional.of(plat));
+        when(platRepository.save(any(Plat.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Plat result = controller.updatePlat(
+                "dish-1",
+                new PlatRequest("Brik revisité", "Nouvelle description", 5.0,
+                        null, true, 12, "gluten"));
+
+        assertEquals("/menus/plats/dish-1/image", result.getImageUrl());
+    }
+
+    @Test
+    void createsDishWithMultipleMenuCategories() {
+        Menu menu = new Menu(1, "Menu du jour", null, StatutMenu.ACTIF);
+        menu.setId("menu-1");
+        menu.setCategorieIds(List.of("category-1", "category-2"));
+        Categorie categorie = new Categorie("Entrées", 0);
+        categorie.setId("category-1");
+        Categorie secondCategorie = new Categorie("Promotions", 1);
+        secondCategorie.setId("category-2");
+        when(menuRepository.findById("menu-1")).thenReturn(Optional.of(menu));
+        when(categorieRepository.findById("category-1")).thenReturn(Optional.of(categorie));
+        when(categorieRepository.findById("category-2")).thenReturn(Optional.of(secondCategorie));
+        when(platRepository.save(any(Plat.class))).thenAnswer(invocation -> {
+            Plat plat = invocation.getArgument(0);
+            plat.setId("dish-1");
+            return plat;
+        });
+        Plat created = controller.createPlat(
+                "menu-1",
+                new PlatRequest("Brik", "Description", 4.5, null, true, 10, "gluten",
+                        List.of("category-1", "category-2")));
+
+        assertEquals("dish-1", created.getId());
+        assertNull(created.getImageUrl());
+        assertEquals("menu-1", created.getMenuId());
+        assertEquals(List.of("category-1", "category-2"), created.getCategorieIds());
+        verify(platImageStorageService, org.mockito.Mockito.never()).replace(any(), any());
+    }
+
+    @Test
+    void includesDishInEveryCategoryAssignedToItsMenu() {
+        Menu menu = new Menu(1, "Menu du jour", null, StatutMenu.ACTIF);
+        menu.setId("menu-1");
+        menu.setCategorieIds(List.of("category-1", "category-2"));
+        when(menuRepository.findById("menu-1")).thenReturn(Optional.of(menu));
+        Categorie first = new Categorie("Entrées", 0);
+        first.setId("category-1");
+        Categorie second = new Categorie("Promotions", 1);
+        second.setId("category-2");
+        when(categorieRepository.findById("category-1")).thenReturn(Optional.of(first));
+        when(categorieRepository.findById("category-2")).thenReturn(Optional.of(second));
+        when(categorieRepository.findByMenuIdOrderByOrdreAsc("menu-1")).thenReturn(List.of());
+        Plat dish = new Plat("menu-1", List.of("category-1", "category-2"),
+                "Brik", null, 4.5, null, true, 10, "gluten");
+        dish.setId("dish-1");
+        when(platRepository.findByMenuId("menu-1")).thenReturn(List.of(dish));
+
+        Map<String, Object> response = controller.getMenuComplet("menu-1");
+        var completeMenu = (com.yallafood.menuservice.dto.MenuCompleteResponse) response.get("menu");
+
+        assertEquals(2, completeMenu.categories().size());
+        assertEquals("dish-1", completeMenu.categories().get(0).plats().get(0).getId());
+        assertEquals("dish-1", completeMenu.categories().get(1).plats().get(0).getId());
+    }
+
+    @Test
+    void deletingMenuPreservesItsStandaloneCategories() {
         Menu menu = new Menu(1, "Menu du jour", null, StatutMenu.BROUILLON);
         menu.setId("menu-1");
         Categorie categorie = new Categorie("menu-1", "Entrées", 0);
@@ -101,8 +222,9 @@ class MenuControllerTests {
 
         controller.deleteMenu("menu-1");
 
-        verify(platRepository).deleteByCategorieId("categorie-1");
-        verify(categorieRepository).deleteByMenuId("menu-1");
+        assertNull(categorie.getMenuId());
+        verify(categorieRepository).save(categorie);
+        verify(categorieRepository, org.mockito.Mockito.never()).delete(categorie);
         verify(menuRepository).delete(menu);
     }
 }

@@ -16,24 +16,32 @@ import com.yallafood.menuservice.messaging.MenuEventPublisher;
 import com.yallafood.menuservice.repository.CategorieRepository;
 import com.yallafood.menuservice.repository.MenuRepository;
 import com.yallafood.menuservice.repository.PlatRepository;
+import com.yallafood.menuservice.service.PlatImageStorageService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @RestController
 @RequestMapping("/menus")
@@ -44,6 +52,7 @@ public class MenuController {
     private final PlatRepository platRepository;
     private final RestaurantClient restaurantClient;
     private final MenuEventPublisher eventPublisher;
+    private final PlatImageStorageService platImageStorageService;
 
     @Value("${server.port:8085}")
     private String port = "8085";
@@ -53,12 +62,14 @@ public class MenuController {
             CategorieRepository categorieRepository,
             PlatRepository platRepository,
             RestaurantClient restaurantClient,
-            MenuEventPublisher eventPublisher) {
+            MenuEventPublisher eventPublisher,
+            PlatImageStorageService platImageStorageService) {
         this.menuRepository = menuRepository;
         this.categorieRepository = categorieRepository;
         this.platRepository = platRepository;
         this.restaurantClient = restaurantClient;
         this.eventPublisher = eventPublisher;
+        this.platImageStorageService = platImageStorageService;
     }
 
     @GetMapping("/test")
@@ -88,17 +99,17 @@ public class MenuController {
     public Menu createMenu(@Valid @RequestBody MenuRequest request) {
         restaurantClient.findById(request.restaurantId());
         Menu menu = new Menu(request.restaurantId(), request.nom(), request.description(), request.statut());
+        menu.setCategorieIds(validateCategoryIds(request.categorieIds()));
         return menuRepository.save(menu);
     }
 
     @GetMapping("/{id}/complet")
     public Map<String, Object> getMenuComplet(@PathVariable String id) {
         Menu menu = findMenu(id);
-        List<CategorieCompleteResponse> categories = categorieRepository
-                .findByMenuIdOrderByOrdreAsc(id)
+        List<CategorieCompleteResponse> categories = categoriesForMenu(menu)
                 .stream()
                 .map(categorie -> new CategorieCompleteResponse(
-                        categorie, platRepository.findByCategorieId(categorie.getId())))
+                        categorie, platsForMenuCategory(menu, categorie)))
                 .toList();
         return Map.of("instance_port", port, "menu", new MenuCompleteResponse(menu, categories));
     }
@@ -128,6 +139,12 @@ public class MenuController {
         menu.setNom(request.nom());
         menu.setDescription(request.description());
         menu.setStatut(request.statut() == null ? StatutMenu.BROUILLON : request.statut());
+        if (request.categorieIds() != null) {
+            List<String> categorieIds = validateCategoryIds(request.categorieIds());
+            ensureNoDishesInRemovedCategories(menu, categorieIds);
+            menu.setCategorieIds(categorieIds);
+            detachLegacyCategories(menu);
+        }
         return menuRepository.save(menu);
     }
 
@@ -135,24 +152,47 @@ public class MenuController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteMenu(@PathVariable String id) {
         Menu menu = findMenu(id);
-        List<Categorie> categories = categorieRepository.findByMenuIdOrderByOrdreAsc(id);
-        categories.forEach(categorie -> platRepository.deleteByCategorieId(categorie.getId()));
-        categorieRepository.deleteByMenuId(id);
+        Map<String, Plat> menuPlats = new LinkedHashMap<>();
+        platRepository.findByMenuId(id).forEach(plat -> menuPlats.put(plat.getId(), plat));
+        List<Categorie> legacyCategories = categorieRepository.findByMenuIdOrderByOrdreAsc(id);
+        legacyCategories.forEach(categorie -> platRepository.findByCategorieId(categorie.getId())
+                .forEach(plat -> menuPlats.put(plat.getId(), plat)));
+        menuPlats.values().forEach(plat -> {
+            platImageStorageService.delete(plat.getId());
+            platRepository.delete(plat);
+        });
+        legacyCategories.forEach(categorie -> {
+            categorie.setMenuId(null);
+            categorieRepository.save(categorie);
+        });
         menuRepository.delete(menu);
     }
 
-    @PostMapping("/{menuId}/categories")
+    @GetMapping("/categories")
+    public List<Categorie> getCategories() {
+        return categorieRepository.findAllByOrderByOrdreAsc();
+    }
+
+    @PostMapping("/categories")
     @ResponseStatus(HttpStatus.CREATED)
-    public Categorie createCategorie(
-            @PathVariable String menuId, @Valid @RequestBody CategorieRequest request) {
-        findMenu(menuId);
-        return categorieRepository.save(new Categorie(menuId, request.nom(), request.ordre()));
+    public Categorie createCategorie(@Valid @RequestBody CategorieRequest request) {
+        return categorieRepository.save(new Categorie(request.nom(), request.ordre()));
     }
 
     @GetMapping("/{menuId}/categories")
     public List<Categorie> getCategories(@PathVariable String menuId) {
-        findMenu(menuId);
-        return categorieRepository.findByMenuIdOrderByOrdreAsc(menuId);
+        return categoriesForMenu(findMenu(menuId));
+    }
+
+    @PutMapping("/{menuId}/categories")
+    public Menu associateCategoriesWithMenu(
+            @PathVariable String menuId, @RequestBody List<String> categorieIds) {
+        Menu menu = findMenu(menuId);
+        List<String> validatedIds = validateCategoryIds(categorieIds);
+        ensureNoDishesInRemovedCategories(menu, validatedIds);
+        menu.setCategorieIds(validatedIds);
+        detachLegacyCategories(menu);
+        return menuRepository.save(menu);
     }
 
     @GetMapping("/categories/{categorieId}")
@@ -173,16 +213,24 @@ public class MenuController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteCategorie(@PathVariable String categorieId) {
         Categorie categorie = findCategorie(categorieId);
-        platRepository.deleteByCategorieId(categorieId);
+        if (categorie.getMenuId() != null
+                || !menuRepository.findByCategorieIdsContaining(categorieId).isEmpty()
+                || !platRepository.findByCategorieIdsContaining(categorieId).isEmpty()
+                || !platRepository.findByCategorieId(categorieId).isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Retirez d'abord cette catégorie des menus et des plats.");
+        }
         categorieRepository.delete(categorie);
     }
 
-    @PostMapping("/categories/{categorieId}/plats")
+    @PostMapping("/{menuId}/plats")
     @ResponseStatus(HttpStatus.CREATED)
-    public Plat createPlat(@PathVariable String categorieId, @Valid @RequestBody PlatRequest request) {
-        findCategorie(categorieId);
+    public Plat createPlat(@PathVariable String menuId, @Valid @RequestBody PlatRequest request) {
+        findMenu(menuId);
+        List<String> categorieIds = validateDishCategories(menuId, request.categorieIds());
         return platRepository.save(new Plat(
-                categorieId,
+                menuId,
+                categorieIds,
                 request.nom(),
                 request.description(),
                 request.prix(),
@@ -192,10 +240,24 @@ public class MenuController {
                 request.allergenes()));
     }
 
+    @GetMapping("/plats/{platId}/image")
+    public ResponseEntity<Resource> getPlatImage(@PathVariable String platId) {
+        PlatImageStorageService.StoredImage storedImage = platImageStorageService.findImage(platId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(storedImage.contentType()))
+                .cacheControl(CacheControl.noCache())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(storedImage.resource());
+    }
+
     @GetMapping("/categories/{categorieId}/plats")
     public List<Plat> getPlats(@PathVariable String categorieId) {
         findCategorie(categorieId);
-        return platRepository.findByCategorieId(categorieId);
+        Map<String, Plat> plats = new LinkedHashMap<>();
+        platRepository.findByCategorieIdsContaining(categorieId)
+                .forEach(plat -> plats.put(plat.getId(), plat));
+        platRepository.findByCategorieId(categorieId).forEach(plat -> plats.put(plat.getId(), plat));
+        return List.copyOf(plats.values());
     }
 
     @GetMapping("/plats/{platId}")
@@ -206,20 +268,142 @@ public class MenuController {
     @PutMapping("/plats/{platId}")
     public Plat updatePlat(@PathVariable String platId, @Valid @RequestBody PlatRequest request) {
         Plat plat = findPlat(platId);
-        plat.setNom(request.nom());
-        plat.setDescription(request.description());
-        plat.setPrix(request.prix());
-        plat.setImageUrl(request.imageUrl());
-        plat.setDisponible(request.disponible() == null || request.disponible());
-        plat.setTempsPreparation(request.tempsPreparation());
-        plat.setAllergenes(request.allergenes());
+        updatePlat(plat, request, request.categorieIds());
         return platRepository.save(plat);
+    }
+
+    @PutMapping("/{menuId}/plats/{platId}")
+    public Plat updatePlatForMenu(
+            @PathVariable String menuId,
+            @PathVariable String platId,
+            @Valid @RequestBody PlatRequest request) {
+        Menu menu = findMenu(menuId);
+        Plat plat = findPlat(platId);
+        if (!Objects.equals(plat.getMenuId(), menuId)
+                && !belongsToLegacyMenu(plat, menuId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Plat introuvable dans ce menu : " + platId);
+        }
+        List<String> categorieIds = request.categorieIds() == null
+                ? plat.getCategorieIds() : request.categorieIds();
+        plat.setMenuId(menu.getId());
+        plat.setCategorieId(null);
+        updatePlat(plat, request, categorieIds);
+        return platRepository.save(plat);
+    }
+
+    private void updatePlat(Plat plat, PlatRequest request, List<String> categorieIds) {
+        updatePlatFields(
+                plat,
+                request.nom(),
+                request.description(),
+                request.prix(),
+                request.disponible(),
+                request.tempsPreparation(),
+                request.allergenes());
+        if (categorieIds != null) {
+            plat.setCategorieIds(validateDishCategories(plat.getMenuId(), categorieIds));
+        }
+        if (request.imageUrl() != null) {
+            plat.setImageUrl(request.imageUrl());
+        }
     }
 
     @DeleteMapping("/plats/{platId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deletePlat(@PathVariable String platId) {
-        platRepository.delete(findPlat(platId));
+        Plat plat = findPlat(platId);
+        platImageStorageService.delete(platId);
+        platRepository.delete(plat);
+    }
+
+    private List<Categorie> categoriesForMenu(Menu menu) {
+        Map<String, Categorie> categories = new LinkedHashMap<>();
+        menu.getCategorieIds().forEach(id -> {
+            Categorie categorie = findCategorie(id);
+            categories.put(id, categorie);
+        });
+        categorieRepository.findByMenuIdOrderByOrdreAsc(menu.getId())
+                .forEach(categorie -> categories.putIfAbsent(categorie.getId(), categorie));
+        return categories.values().stream()
+                .sorted(java.util.Comparator.comparingInt(Categorie::getOrdre)
+                        .thenComparing(Categorie::getNom, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    private List<Plat> platsForMenuCategory(Menu menu, Categorie categorie) {
+        Map<String, Plat> plats = new LinkedHashMap<>();
+        platRepository.findByMenuId(menu.getId()).stream()
+                .filter(plat -> plat.getCategorieIds().contains(categorie.getId()))
+                .forEach(plat -> plats.put(plat.getId(), plat));
+        if (Objects.equals(categorie.getMenuId(), menu.getId())) {
+            platRepository.findByCategorieId(categorie.getId())
+                    .forEach(plat -> plats.putIfAbsent(plat.getId(), plat));
+        }
+        return List.copyOf(plats.values());
+    }
+
+    private List<String> validateCategoryIds(List<String> categorieIds) {
+        if (categorieIds == null || categorieIds.isEmpty()) {
+            return List.of();
+        }
+        return categorieIds.stream().filter(Objects::nonNull).distinct().peek(this::findCategorie).toList();
+    }
+
+    private List<String> validateDishCategories(String menuId, List<String> categorieIds) {
+        List<String> validatedIds = validateCategoryIds(categorieIds);
+        if (validatedIds.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Associez le plat à au moins une catégorie.");
+        }
+        List<String> menuCategoryIds = categoriesForMenu(findMenu(menuId)).stream()
+                .map(Categorie::getId)
+                .toList();
+        if (!menuCategoryIds.containsAll(validatedIds)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Les catégories du plat doivent être associées au menu.");
+        }
+        return validatedIds;
+    }
+
+    private void ensureNoDishesInRemovedCategories(Menu menu, List<String> nextCategoryIds) {
+        List<String> removedIds = categoriesForMenu(menu).stream()
+                .map(Categorie::getId)
+                .filter(id -> !nextCategoryIds.contains(id))
+                .toList();
+        for (String removedId : removedIds) {
+            Categorie categorie = findCategorie(removedId);
+            if (!platsForMenuCategory(menu, categorie).isEmpty()) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Retirez d'abord cette catégorie des plats du menu avant de la dissocier.");
+            }
+        }
+    }
+
+    private boolean belongsToLegacyMenu(Plat plat, String menuId) {
+        if (plat.getCategorieId() == null) {
+            return false;
+        }
+        Categorie legacyCategory = categorieRepository.findById(plat.getCategorieId()).orElse(null);
+        return legacyCategory != null && Objects.equals(legacyCategory.getMenuId(), menuId);
+    }
+
+    private void detachLegacyCategories(Menu menu) {
+        categorieRepository.findByMenuIdOrderByOrdreAsc(menu.getId()).forEach(categorie -> {
+            platRepository.findByCategorieId(categorie.getId()).forEach(plat -> {
+                if (plat.getMenuId() == null) {
+                    plat.setMenuId(menu.getId());
+                }
+                List<String> categorieIds = new ArrayList<>(plat.getCategorieIds());
+                if (!categorieIds.contains(categorie.getId())) {
+                    categorieIds.add(categorie.getId());
+                }
+                plat.setCategorieIds(categorieIds);
+                plat.setCategorieId(null);
+                platRepository.save(plat);
+            });
+            categorie.setMenuId(null);
+            categorieRepository.save(categorie);
+        });
     }
 
     private Menu findMenu(String id) {
@@ -235,5 +419,21 @@ public class MenuController {
     private Plat findPlat(String id) {
         return platRepository.findById(id).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Plat introuvable : " + id));
+    }
+
+    private static void updatePlatFields(
+            Plat plat,
+            String nom,
+            String description,
+            double prix,
+            Boolean disponible,
+            int tempsPreparation,
+            String allergenes) {
+        plat.setNom(nom);
+        plat.setDescription(description);
+        plat.setPrix(prix);
+        plat.setDisponible(disponible == null || disponible);
+        plat.setTempsPreparation(tempsPreparation);
+        plat.setAllergenes(allergenes);
     }
 }

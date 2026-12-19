@@ -7,4 +7,6 @@ import java.util.List;
 
 public interface MenuRepository extends MongoRepository<Menu, String> {
     List<Menu> findByRestaurantId(Integer restaurantId);
+
+    List<Menu> findByCategorieIdsContaining(String categorieId);
 }

@@ -9,9 +9,6 @@ Maryem Bdira filali
 Doua ben rejab 
 Mahdi ben fattoum
 
-<<<<<<< Updated upstream
-
-=======
 ## Communication synchrone entre microservices
 
 Les appels interservices utilisent OpenFeign et les noms Eureka; aucune adresse IP ni aucun port de service n'est code en dur dans les clients Feign.
@@ -44,4 +41,7 @@ Exemples pour observer le flux :
 - Les consommateurs affichent les messages dans leurs logs; les files d'attente et les compteurs Ready/Unacked sont observables dans RabbitMQ Management.
 
 L'API répond `202 Accepted` à la publication de validation, sans attendre les consommateurs. Les messages sont persistants et les files sont durables, mais publication RabbitMQ et écritures PostgreSQL ne forment pas une transaction atomique (pas d'outbox dans cette version).
->>>>>>> Stashed changes
+
+## Images des plats
+
+Depuis le tableau d'administration, une image JPEG, PNG ou WebP de 5 Mo maximum peut être choisie depuis l'ordinateur lors de l'ajout ou de la modification d'un plat. Les fichiers sont stockés dans MongoDB GridFS et servis par Menu-Service, pas dans un dossier local du poste. Pour retrouver les mêmes images sur un autre ordinateur, connectez le projet à la même base MongoDB ou migrez la base `MenuDB` avec ses collections GridFS.

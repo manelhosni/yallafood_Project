@@ -26,7 +26,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health/**", "/actuator/info", "/v3/api-docs/**",
                                 "/swagger-ui.html", "/swagger-ui/**", "/webjars/**")
                         .permitAll()
-                        .requestMatchers(HttpMethod.GET, "/menus/**").permitAll()
+                        .requestMatchers(HttpMethod.GET).permitAll()
                         .requestMatchers("/menus/**").hasAnyRole("ADMIN", "RESTAURATEUR")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt ->

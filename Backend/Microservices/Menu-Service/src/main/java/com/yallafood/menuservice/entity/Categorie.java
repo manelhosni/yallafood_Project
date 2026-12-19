@@ -1,7 +1,6 @@
 package com.yallafood.menuservice.entity;
 
 import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 @Document(collection = "categories")
@@ -10,13 +9,18 @@ public class Categorie {
     @Id
     private String id;
 
-    @Indexed
+    // Kept to read categories created before categories became reusable.
     private String menuId;
 
     private String nom;
     private int ordre;
 
     public Categorie() {
+    }
+
+    public Categorie(String nom, int ordre) {
+        this.nom = nom;
+        this.ordre = ordre;
     }
 
     public Categorie(String menuId, String nom, int ordre) {

@@ -5,6 +5,8 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Document(collection = "menus")
 public class Menu {
@@ -17,6 +19,8 @@ public class Menu {
 
     private String nom;
     private String description;
+    @Indexed
+    private List<String> categorieIds = new ArrayList<>();
     private StatutMenu statut = StatutMenu.BROUILLON;
     private LocalDateTime dateCreation;
 
@@ -61,6 +65,14 @@ public class Menu {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public List<String> getCategorieIds() {
+        return categorieIds == null ? List.of() : categorieIds;
+    }
+
+    public void setCategorieIds(List<String> categorieIds) {
+        this.categorieIds = categorieIds == null ? new ArrayList<>() : new ArrayList<>(categorieIds);
     }
 
     public StatutMenu getStatut() {
