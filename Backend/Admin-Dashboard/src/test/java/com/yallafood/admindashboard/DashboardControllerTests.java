@@ -16,6 +16,7 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.mock.web.MockMultipartFile;
 
 import java.time.LocalTime;
 import java.util.List;
@@ -60,37 +61,72 @@ class DashboardControllerTests {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"_csrf\"")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("href=\"/menus\"")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Catégories associées"))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
                         org.hamcrest.Matchers.containsString("Gestion des menus et des plats"))))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("maryem@example.com")));
     }
 
     @Test
-    void rendersMenuCategoriesAndDishesOnDedicatedPage() throws Exception {
+    void showsMenuManagementToggleWithoutLoadingMenuDetails() throws Exception {
         givenRestaurantData();
-        when(menuAdminService.getMenus()).thenReturn(List.of(new MenuAdminView(
-                new MenuAdminDto("menu-1", 1, "Menu tunisien", "Plats maison", "ACTIF", null),
-                List.of(new CategorieAdminDto(
-                        "category-1",
-                        "menu-1",
-                        "Entrées",
-                        0,
-                        List.of(new PlatAdminDto(
-                                "dish-1", "category-1", "Brik", "Brik à l'œuf", 4.5,
-                                "/menus/plats/dish-1/image", true, 10, "gluten")))))));
+        when(menuAdminService.getCategories()).thenReturn(List.of(new CategorieAdminDto(
+                "category-1", null, "Entrées", 0, List.of())));
+        when(menuAdminService.getMenus(null, null, null)).thenReturn(List.of(
+                new MenuAdminDto("menu-1", 1, "Menu tunisien", "Plats maison", "ACTIF", null,
+                        "/menus/menu-1/image")));
 
         mockMvc.perform(get("/menus"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Menus & plats")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Menu tunisien")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Image du menu Menu tunisien")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Entrées")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Brik")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("4.50 TND")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Gérer catégories et plats")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                        "src=\"/plats/dish-1/image\"")))
+                        "data-details-url=\"/menus/menu-1/details\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("menus-experience.js")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(
-                        org.hamcrest.Matchers.containsString("Image URL"))))
-                .andExpect(content().string(org.hamcrest.Matchers.not(
-                        org.hamcrest.Matchers.containsString("name=\"image\""))))
+                        org.hamcrest.Matchers.containsString("Ajouter un plat"))));
+        org.mockito.Mockito.verify(menuAdminService, org.mockito.Mockito.never())
+                .getMenuDetails("menu-1");
+    }
+
+    @Test
+    void rendersMenuDetailsFragmentForAsyncExpansion() throws Exception {
+        when(menuAdminService.getCategories()).thenReturn(List.of(new CategorieAdminDto(
+                "category-1", null, "Entrées", 0, List.of())));
+        when(menuAdminService.getMenuDetails("menu-1")).thenReturn(new MenuAdminView(
+                new MenuAdminDto("menu-1", 1, "Menu tunisien", null, "ACTIF", null),
+                List.of(new CategorieAdminDto(
+                        "category-1", null, "Entrées", 0,
+                        List.of(new PlatAdminDto(
+                                "dish-1", "category-1", "Brik", "Brik à l'œuf", 4.5,
+                                "/menus/plats/dish-1/image", true, 10, "gluten"))))));
+
+        mockMvc.perform(get("/menus/menu-1/details"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("class=\"menu-details\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Brik")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Ajouter un plat")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("value=\"category-1\"")));
+
+        verify(menuAdminService).getMenuDetails("menu-1");
+    }
+
+    @Test
+    void allowsAddingDishToMenuBeforeAnyCategoryHasBeenUsed() throws Exception {
+        when(menuAdminService.getCategories()).thenReturn(List.of(new CategorieAdminDto(
+                "category-1", null, "Entrées", 0, List.of())));
+        when(menuAdminService.getMenuDetails("menu-1")).thenReturn(new MenuAdminView(
+                new MenuAdminDto("menu-1", 1, "Menu tunisien", null, "ACTIF", null),
+                List.of()));
+
+        mockMvc.perform(get("/menus/menu-1/details"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Ajouter un plat")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Catégories du plat")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("value=\"category-1\"")));
     }
 
     @Test
@@ -103,10 +139,54 @@ class DashboardControllerTests {
                         .param("disponible", "true")
                         .param("tempsPreparation", "10"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/menus"));
+                .andExpect(redirectedUrl("/menus?selectedMenuId=menu-1#menu-menu-1"));
 
         verify(menuAdminService).createPlat(
-                "menu-1", List.of("category-1"), "Brik", null, 4.5, true, 10, null);
+                "menu-1", List.of("category-1"), "Brik", null, 4.5, true, 10, null, 0);
+    }
+
+    @Test
+    void createsDishWithImageFromAdminForm() throws Exception {
+        MockMultipartFile image = new MockMultipartFile(
+                "image", "brik.png", "image/png", new byte[] {1, 2, 3});
+        when(menuAdminService.createPlat(
+                "menu-1", List.of("category-1"), "Brik", null, 4.5, true, 10, null, 0))
+                .thenReturn("dish-1");
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/menus/menu-1/plats")
+                        .file(image)
+                        .with(csrf())
+                        .param("categorieIds", "category-1")
+                        .param("nom", "Brik")
+                        .param("prix", "4.5")
+                        .param("disponible", "true")
+                        .param("tempsPreparation", "10"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/menus?selectedMenuId=menu-1#menu-menu-1"));
+
+        verify(menuAdminService).uploadPlatImage("dish-1", image);
+    }
+
+    @Test
+    void createsMenuWithImageFromAdminForm() throws Exception {
+        MockMultipartFile image = new MockMultipartFile(
+                "image", "menu.png", "image/png", new byte[] {1, 2, 3});
+        when(menuAdminService.createMenu(1, "Menu du jour", "Plats de saison", "BROUILLON", 0))
+                .thenReturn("menu-1");
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/menus/create")
+                        .file(image)
+                        .with(csrf())
+                        .param("restaurantId", "1")
+                        .param("nom", "Menu du jour")
+                        .param("description", "Plats de saison")
+                        .param("statut", "BROUILLON"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/menus"));
+
+        verify(menuAdminService).uploadMenuImage("menu-1", image);
     }
 
     @Test
@@ -119,7 +199,7 @@ class DashboardControllerTests {
                         .param("disponible", "true")
                         .param("tempsPreparation", "10"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/menus"));
+                .andExpect(redirectedUrl("/menus?selectedMenuId=menu-1#menu-menu-1"));
 
         verify(menuAdminService).updatePlat(
                 org.mockito.ArgumentMatchers.eq("menu-1"),
@@ -130,7 +210,38 @@ class DashboardControllerTests {
                 org.mockito.ArgumentMatchers.eq(4.5),
                 org.mockito.ArgumentMatchers.eq(true),
                 org.mockito.ArgumentMatchers.eq(10),
-                org.mockito.ArgumentMatchers.isNull());
+                org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.eq(0));
+    }
+
+    @Test
+    void removesDishImageWhenRequestedFromAdminForm() throws Exception {
+        mockMvc.perform(post("/menus/menu-1/plats/dish-1/update")
+                        .with(csrf())
+                        .param("categorieIds", "category-1")
+                        .param("nom", "Brik")
+                        .param("prix", "4.5")
+                        .param("disponible", "true")
+                        .param("tempsPreparation", "10")
+                        .param("removeImage", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/menus?selectedMenuId=menu-1#menu-menu-1"));
+
+        verify(menuAdminService).deletePlatImage("dish-1");
+    }
+
+    @Test
+    void removesMenuImageWhenRequestedFromAdminForm() throws Exception {
+        mockMvc.perform(post("/menus/menu-1/update")
+                        .with(csrf())
+                        .param("restaurantId", "1")
+                        .param("nom", "Menu du jour")
+                        .param("statut", "ACTIF")
+                        .param("removeImage", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/menus?selectedMenuId=menu-1#menu-menu-1"));
+
+        verify(menuAdminService).deleteMenuImage("menu-1");
     }
 
     @Test
@@ -145,6 +256,14 @@ class DashboardControllerTests {
         mockMvc.perform(get("/css/dashboard.css"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("#3a0d0d")));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void menuInteractionsScriptIsPubliclyAvailable() throws Exception {
+        mockMvc.perform(get("/js/menus-experience.js"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-menu-details")));
     }
 
     @Test
@@ -177,7 +296,7 @@ class DashboardControllerTests {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/menus"));
 
-        verify(menuAdminService).createMenu(1, "Menu du jour", "Plats de saison", "BROUILLON", null);
+        verify(menuAdminService).createMenu(1, "Menu du jour", "Plats de saison", "BROUILLON", 0);
     }
 
     @Test
@@ -314,7 +433,7 @@ class DashboardControllerTests {
     }
 
     private void givenRestaurantData() {
-        when(menuAdminService.getMenus()).thenReturn(List.of());
+        when(menuAdminService.getMenus(null, null, null)).thenReturn(List.of());
         when(restaurantService.getRestaurants()).thenReturn(
                 List.of(new RestaurantSummary(1, "Chez Yalla", "Tunis", "123",
                         LocalTime.of(9, 0), LocalTime.of(22, 0), 1, true)));

@@ -153,6 +153,15 @@ export class RestaurantMenuComponent implements OnInit {
     return this.menuApi.dishImageUrl(dish.imageUrl);
   }
 
+  imageForMenu(menu: CompleteMenuRecord): string {
+    return this.menuApi.menuImageUrl(menu.menu.imageUrl ?? '');
+  }
+
+  onMenuImageError(event: Event): void {
+    const image = event.currentTarget;
+    if (image instanceof HTMLImageElement) image.hidden = true;
+  }
+
   onDishImageError(event: Event): void {
     const image = event.currentTarget;
     if (!(image instanceof HTMLImageElement)) return;

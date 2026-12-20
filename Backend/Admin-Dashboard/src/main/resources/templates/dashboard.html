@@ -67,11 +67,6 @@
             <button class="date-filter" type="button"><span>▦</span> 15 déc. 2026 <span class="chevron">⌄</span></button>
         </section>
 
-        <div class="demo-banner">
-            <span class="demo-dot"></span>
-            Les indicateurs et commandes restent des exemples. Les restaurants et les menus, catégories et plats sont gérés via les microservices.
-        </div>
-
         <section class="panel restaurants-panel" id="restaurateurs">
             <div class="panel-heading restaurants-heading">
                 <div>
@@ -247,14 +242,43 @@
                     <h2>Gestion des menus et des plats</h2>
                     <p>Créez les menus des restaurants, organisez leurs catégories et gérez les plats.</p>
                 </div>
-                <span class="restaurant-total" th:text="${menuViews.size()} + ' menu(s)'">0 menu(s)</span>
+                <span class="restaurant-total" th:text="${menuTotalElements} + ' menu(s)'">0 menu(s)</span>
             </div>
 
             <div class="alert success-alert" role="status" th:if="${menuSuccessMessage}" th:text="${menuSuccessMessage}"></div>
             <div class="alert error-alert" role="alert" th:if="${menuError}" th:text="${menuError}"></div>
             <div class="alert error-alert" role="alert" th:if="${menuLoadError}" th:text="${menuLoadError}"></div>
 
-            <p class="form-hint">Cr?ez les cat?gories dans le catalogue, associez-les aux menus, puis classez chaque plat dans une ou plusieurs cat?gories.</p>
+            <form class="menu-filter-form" th:action="@{/menus}" method="get">
+                <label class="form-field">
+                    <span>Restaurant</span>
+                    <select name="restaurantId">
+                        <option value="">Tous les restaurants</option>
+                        <option th:each="restaurant : ${restaurants}"
+                                th:value="${restaurant.id}"
+                                th:selected="${restaurant.id == selectedRestaurantId}"
+                                th:text="${restaurant.nom}">Restaurant</option>
+                    </select>
+                </label>
+                <label class="form-field">
+                    <span>Statut</span>
+                    <select name="statut">
+                        <option value="">Tous les statuts</option>
+                        <option value="ACTIF" th:selected="${selectedMenuStatus == 'ACTIF'}">Actif</option>
+                        <option value="BROUILLON" th:selected="${selectedMenuStatus == 'BROUILLON'}">Brouillon</option>
+                        <option value="INACTIF" th:selected="${selectedMenuStatus == 'INACTIF'}">Inactif</option>
+                    </select>
+                </label>
+                <label class="form-field">
+                    <span>Recherche</span>
+                    <input type="search" name="search" maxlength="100" placeholder="Nom ou description du menu"
+                           th:value="${menuSearch}">
+                </label>
+                <button class="primary-button" type="submit">Filtrer</button>
+                <a class="action-button" href="/menus">Réinitialiser</a>
+            </form>
+
+            <p class="form-hint">Créez les catégories dans le catalogue, puis associez-les à un ou plusieurs plats.</p>
             <section class="category-library" aria-labelledby="category-library-heading">
                 <div class="form-title"><h3 id="category-library-heading">Catalogue des catégories</h3></div>
                 <form class="category-create-form" th:action="@{/categories}" method="post">
@@ -262,29 +286,40 @@
                     <label class="form-field"><span>Ordre d'affichage</span><input name="ordre" type="number" min="0" value="0" required></label>
                     <button class="primary-button" type="submit">Créer la catégorie</button>
                 </form>
-                <div class="category-catalog-list">
-                    <article class="category-catalog-item" th:each="categorie : ${categories}">
-                        <strong th:text="${categorie.nom}">Catégorie</strong>
-                        <span class="menu-kicker" th:text="'ORDRE ' + ${categorie.ordre}">ORDRE</span>
-                        <div class="row-actions">
-                            <details class="inline-editor">
-                                <summary>Modifier</summary>
-                                <form class="inline-form compact-form" th:action="@{/categories/{id}/update(id=${categorie.id})}" method="post">
-                                    <label class="form-field"><span>Nom</span><input name="nom" type="text" maxlength="100" th:value="${categorie.nom}" required></label>
-                                    <label class="form-field"><span>Ordre</span><input name="ordre" type="number" min="0" th:value="${categorie.ordre}" required></label>
-                                    <button class="primary-button" type="submit">Enregistrer</button>
-                                </form>
-                            </details>
-                            <form th:action="@{/categories/{id}/delete(id=${categorie.id})}" method="post"
-                                  onsubmit="return confirm('Supprimer cette catégorie ? Les plats et menus seront conservés.');">
-                                <button class="action-button delete-action" type="submit">Supprimer</button>
-                            </form>
-                        </div>
-                    </article>
-                    <p class="empty-state compact-empty" th:if="${categories.isEmpty()}">Aucune catégorie. Créez-en une pour commencer.</p>
+                <div class="table-wrap restaurant-table-wrap category-catalog-wrap">
+                    <table class="restaurant-table category-catalog-table">
+                        <thead>
+                        <tr><th>CATÉGORIE</th><th>ORDRE</th><th>ACTIONS</th></tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="categorie : ${categories}">
+                            <td class="restaurant-name" th:text="${categorie.nom}">Catégorie</td>
+                            <td th:text="${categorie.ordre}">0</td>
+                            <td>
+                                <div class="row-actions">
+                                    <details class="inline-editor">
+                                        <summary>Modifier</summary>
+                                        <form class="inline-form compact-form" th:action="@{/categories/{id}/update(id=${categorie.id})}" method="post">
+                                            <label class="form-field"><span>Nom</span><input name="nom" type="text" maxlength="100" th:value="${categorie.nom}" required></label>
+                                            <label class="form-field"><span>Ordre</span><input name="ordre" type="number" min="0" th:value="${categorie.ordre}" required></label>
+                                            <button class="primary-button" type="submit">Enregistrer</button>
+                                        </form>
+                                    </details>
+                                    <form th:action="@{/categories/{id}/delete(id=${categorie.id})}" method="post"
+                                          onsubmit="return confirm('Supprimer cette catégorie ? Les plats et menus seront conservés.');">
+                                        <button class="action-button delete-action" type="submit">Supprimer</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${categories.isEmpty()}">
+                            <td class="empty-state compact-empty" colspan="3">Aucune catégorie. Créez-en une pour commencer.</td>
+                        </tr>
+                        </tbody>
+                    </table>
                 </div>
             </section>
-            <form class="restaurant-form menu-form" th:action="@{/menus/create}" method="post">
+            <form class="restaurant-form menu-form" th:action="@{/menus/create}" method="post" enctype="multipart/form-data">
                 <div class="form-title"><h3>Ajouter un menu</h3></div>
                 <div class="form-grid">
                     <label class="form-field">
@@ -301,12 +336,20 @@
                         <input name="nom" type="text" maxlength="150" placeholder="Ex. Menu déjeuner" required>
                     </label>
                     <label class="form-field">
-                        <span>Catégories associées</span>
-                        <select name="categorieIds" multiple size="4">
-                            <option th:each="categorie : ${categories}" th:value="${categorie.id}" th:text="${categorie.nom}">Catégorie</option>
-                        </select>
-                        <small class="form-hint">Maintenez Ctrl ou Cmd pour sélectionner plusieurs catégories.</small>
+                        <span>Ordre d'affichage</span>
+                        <input name="ordre" type="number" min="0" value="0" required>
                     </label>
+                    <div class="image-upload-field" data-image-picker data-has-existing-image="false">
+                        <label class="form-field">
+                            <span>Image du menu (JPEG, PNG ou WebP, 5 Mo max.)</span>
+                            <input name="image" type="file" accept="image/jpeg,image/png,image/webp" data-image-input>
+                        </label>
+                        <input type="hidden" name="removeImage" value="false" data-remove-image-flag>
+                        <div class="image-preview-wrap">
+                            <img class="image-upload-preview" data-image-preview alt="Aperçu de l'image du menu" hidden>
+                            <button class="image-remove-button" type="button" data-remove-image aria-label="Supprimer l'image sélectionnée" title="Supprimer l'image" hidden>×</button>
+                        </div>
+                    </div>
                     <label class="form-field">
                         <span>Description</span>
                         <input name="description" type="text" maxlength="1000" placeholder="Description du menu">
@@ -326,9 +369,18 @@
             </form>
 
             <div class="menu-list">
-                <article class="menu-card" th:each="view : ${menuViews}">
+                <article class="menu-card"
+                         th:each="view : ${menuViews}"
+                         th:id="'menu-' + ${view.menu.id}"
+                         th:attr="data-selected=${selectedMenuId == view.menu.id}">
                     <div class="menu-card-heading">
                         <div>
+                            <img class="menu-thumbnail"
+                                 th:if="${view.menu.imageUrl != null and !#strings.isEmpty(view.menu.imageUrl)}"
+                                 th:src="@{/menus/{id}/image(id=${view.menu.id})}"
+                                 th:alt="'Image du menu ' + ${view.menu.nom}"
+                                 loading="lazy"
+                                 onerror="this.hidden=true">
                             <span class="menu-kicker">MENU DU RESTAURANT</span>
                             <h3 th:text="${view.menu.nom}">Menu</h3>
                             <p th:text="${view.menu.description != null and !#strings.isEmpty(view.menu.description) ? view.menu.description : 'Aucune description'}">Description</p>
@@ -341,7 +393,7 @@
                     <div class="menu-actions">
                         <details class="inline-editor">
                             <summary>Modifier le menu</summary>
-                            <form class="inline-form" th:action="@{/menus/{id}/update(id=${view.menu.id})}" method="post">
+                            <form class="inline-form" th:action="@{/menus/{id}/update(id=${view.menu.id})}" method="post" enctype="multipart/form-data">
                                 <label class="form-field">
                                     <span>Restaurant</span>
                                     <select name="restaurantId" required>
@@ -352,16 +404,28 @@
                                     </select>
                                 </label>
                                 <label class="form-field"><span>Nom</span><input name="nom" type="text" maxlength="150" th:value="${view.menu.nom}" required></label>
+                                <label class="form-field"><span>Ordre</span><input name="ordre" type="number" min="0" th:value="${view.menu.ordre}" required></label>
                                 <label class="form-field"><span>Description</span><input name="description" type="text" maxlength="1000" th:value="${view.menu.description}"></label>
-                                <label class="form-field">
-                                    <span>Catégories associées</span>
-                                    <select name="categorieIds" multiple size="4">
-                                        <option th:each="categorie : ${categories}"
-                                                th:value="${categorie.id}"
-                                                th:selected="${view.menu.categorieIds.contains(categorie.id) or categorie.menuId == view.menu.id}"
-                                                th:text="${categorie.nom}">Catégorie</option>
-                                    </select>
-                                </label>
+                                <div class="image-upload-field" data-image-picker
+                                     th:attr="data-has-existing-image=${view.menu.imageUrl != null and !#strings.isEmpty(view.menu.imageUrl)}">
+                                    <label class="form-field">
+                                        <span>Remplacer l'image (facultatif)</span>
+                                        <input name="image" type="file" accept="image/jpeg,image/png,image/webp" data-image-input>
+                                    </label>
+                                    <input type="hidden" name="removeImage" value="false" data-remove-image-flag>
+                                    <div class="image-preview-wrap">
+                                        <img class="image-upload-preview" data-image-preview
+                                             th:if="${view.menu.imageUrl != null and !#strings.isEmpty(view.menu.imageUrl)}"
+                                             th:src="@{/menus/{id}/image(id=${view.menu.id})}"
+                                             th:alt="'Image du menu ' + ${view.menu.nom}"
+                                             onerror="this.hidden=true">
+                                        <img class="image-upload-preview" data-image-preview alt="Aperçu de l'image du menu" hidden
+                                             th:unless="${view.menu.imageUrl != null and !#strings.isEmpty(view.menu.imageUrl)}">
+                                        <button class="image-remove-button" type="button" data-remove-image
+                                                aria-label="Supprimer l'image du menu" title="Supprimer l'image"
+                                                th:hidden="${view.menu.imageUrl == null or #strings.isEmpty(view.menu.imageUrl)}">×</button>
+                                    </div>
+                                </div>
                                 <label class="form-field">
                                     <span>Statut</span>
                                     <select name="statut" required>
@@ -374,11 +438,60 @@
                             </form>
                         </details>
                         <form th:action="@{/menus/{id}/delete(id=${view.menu.id})}" method="post"
-                              onsubmit="return confirm('Supprimer ce menu, ses catégories et tous ses plats ?');">
+                              onsubmit="return confirm('Supprimer ce menu et tous ses plats ?');">
                             <button class="action-button delete-action" type="submit">Supprimer le menu</button>
                         </form>
                     </div>
 
+                    <details class="manage-dishes"
+                             data-menu-details
+                             th:attr="data-details-url=@{/menus/{id}/details(id=${view.menu.id})}"
+                             th:open="${selectedMenuId == view.menu.id}">
+                        <summary data-open-label="Gérer catégories et plats ↓"
+                                 data-close-label="Fermer catégories et plats ↑">Gérer catégories et plats ↓</summary>
+                        <div class="menu-details-content" data-menu-details-content
+                             th:attr="aria-busy=${selectedMenuId == view.menu.id}">
+                            <span th:if="${selectedMenuId == view.menu.id}">Chargement des catégories et des plats…</span>
+                        </div>
+                    </details>
+
+                    <div class="menu-details" th:if="${false}">
+                    <details class="add-dish">
+                        <summary>Ajouter un plat</summary>
+                        <form class="inline-form dish-edit-form" th:action="@{/menus/{menuId}/plats(menuId=${view.menu.id})}" method="post" enctype="multipart/form-data">
+                            <label class="form-field"><span>Nom du plat</span><input name="nom" type="text" maxlength="150" placeholder="Ex. Couscous" required></label>
+                            <label class="form-field"><span>Description</span><input name="description" type="text" maxlength="1000" placeholder="Description"></label>
+                            <label class="form-field"><span>Prix (TND)</span><input name="prix" type="number" min="0.01" step="0.01" placeholder="12.50" required></label>
+                            <label class="form-field"><span>Ordre d'affichage</span><input name="ordre" type="number" min="0" value="0" required></label>
+                            <div class="image-upload-field" data-image-picker data-has-existing-image="false">
+                                <label class="form-field">
+                                    <span>Image du plat (facultatif)</span>
+                                    <input name="image" type="file" accept="image/jpeg,image/png,image/webp" data-image-input>
+                                </label>
+                                <input type="hidden" name="removeImage" value="false" data-remove-image-flag>
+                                <div class="image-preview-wrap">
+                                    <img class="image-upload-preview" data-image-preview alt="Aperçu de l'image du plat" hidden>
+                                    <button class="image-remove-button" type="button" data-remove-image aria-label="Supprimer l'image sélectionnée" title="Supprimer l'image" hidden>×</button>
+                                </div>
+                            </div>
+                            <label class="form-field">
+                                <span>Catégories du plat</span>
+                                <select name="categorieIds" multiple size="4" required>
+                                    <option th:each="availableCategory : ${categories}"
+                                            th:value="${availableCategory.id}"
+                                            th:text="${availableCategory.nom}">Catégorie</option>
+                                </select>
+                            </label>
+                            <label class="form-field"><span>Préparation (minutes)</span><input name="tempsPreparation" type="number" min="0" value="0" required></label>
+                            <label class="form-field"><span>Allergènes</span><input name="allergenes" type="text" maxlength="500" placeholder="Ex. gluten, lait"></label>
+                            <label class="check-field"><input name="disponible" type="checkbox" value="true" checked> Disponible</label>
+                            <button class="primary-button" type="submit">Créer le plat</button>
+                        </form>
+                    </details>
+
+                    <p class="empty-state compact-empty" th:if="${view.categories.isEmpty()}">
+                        Aucun plat dans ce menu. Ajoutez-en un ci-dessus.
+                    </p>
                     <div class="category-list">
                         <div class="category-card" th:each="categorie : ${view.categories}">
                             <div class="category-heading">
@@ -411,14 +524,35 @@
                                             <div class="row-actions">
                                                 <details class="inline-editor">
                                                     <summary>Modifier</summary>
-                                                    <form class="inline-form dish-edit-form" th:action="@{/menus/{menuId}/plats/{id}/update(menuId=${view.menu.id},id=${plat.id})}" method="post">
+                                                    <form class="inline-form dish-edit-form" th:action="@{/menus/{menuId}/plats/{id}/update(menuId=${view.menu.id},id=${plat.id})}" method="post" enctype="multipart/form-data">
                                                         <label class="form-field"><span>Nom</span><input name="nom" type="text" maxlength="150" th:value="${plat.nom}" required></label>
                                                         <label class="form-field"><span>Description</span><input name="description" type="text" maxlength="1000" th:value="${plat.description}"></label>
                                                         <label class="form-field"><span>Prix (TND)</span><input name="prix" type="number" min="0.01" step="0.01" th:value="${plat.prix}" required></label>
+                                                        <label class="form-field"><span>Ordre</span><input name="ordre" type="number" min="0" th:value="${plat.ordre}" required></label>
+                                                        <div class="image-upload-field" data-image-picker
+                                                             th:attr="data-has-existing-image=${plat.imageUrl != null and !#strings.isEmpty(plat.imageUrl)}">
+                                                            <label class="form-field">
+                                                                <span>Remplacer l'image (facultatif)</span>
+                                                                <input name="image" type="file" accept="image/jpeg,image/png,image/webp" data-image-input>
+                                                            </label>
+                                                            <input type="hidden" name="removeImage" value="false" data-remove-image-flag>
+                                                            <div class="image-preview-wrap">
+                                                                <img class="image-upload-preview" data-image-preview
+                                                                     th:if="${plat.imageUrl != null and !#strings.isEmpty(plat.imageUrl)}"
+                                                                     th:src="${#strings.startsWith(plat.imageUrl, '/menus/plats/') ? '/plats/' + plat.id + '/image' : plat.imageUrl}"
+                                                                     th:alt="'Image de ' + ${plat.nom}"
+                                                                     onerror="this.hidden=true">
+                                                                <img class="image-upload-preview" data-image-preview alt="Aperçu de l'image du plat" hidden
+                                                                     th:unless="${plat.imageUrl != null and !#strings.isEmpty(plat.imageUrl)}">
+                                                                <button class="image-remove-button" type="button" data-remove-image
+                                                                        aria-label="Supprimer l'image du plat" title="Supprimer l'image"
+                                                                        th:hidden="${plat.imageUrl == null or #strings.isEmpty(plat.imageUrl)}">×</button>
+                                                            </div>
+                                                        </div>
                                                         <label class="form-field">
                                                             <span>Catégories du plat</span>
                                                             <select name="categorieIds" multiple size="4" required>
-                                                                <option th:each="availableCategory : ${view.categories}"
+                                                                <option th:each="availableCategory : ${categories}"
                                                                         th:value="${availableCategory.id}"
                                                                         th:selected="${plat.categorieIds.contains(availableCategory.id)}"
                                                                         th:text="${availableCategory.nom}">Catégorie</option>
@@ -430,7 +564,7 @@
                                                         <button class="primary-button" type="submit">Enregistrer</button>
                                                     </form>
                                                 </details>
-                                                <form th:action="@{/plats/{id}/delete(id=${plat.id})}" method="post"
+                                                <form th:action="@{/menus/{menuId}/plats/{id}/delete(menuId=${view.menu.id},id=${plat.id})}" method="post"
                                                       onsubmit="return confirm('Supprimer ce plat ?');">
                                                     <button class="action-button delete-action" type="submit">Supprimer</button>
                                                 </form>
@@ -442,31 +576,11 @@
                             </div>
                             <p class="empty-state compact-empty" th:if="${categorie.plats.isEmpty()}">Aucun plat dans cette catégorie.</p>
 
-                            <details class="add-dish">
-                                <summary>Ajouter un plat</summary>
-                                <form class="inline-form dish-edit-form" th:action="@{/menus/{menuId}/plats(menuId=${view.menu.id})}" method="post">
-                                    <label class="form-field"><span>Nom du plat</span><input name="nom" type="text" maxlength="150" placeholder="Ex. Couscous" required></label>
-                                    <label class="form-field"><span>Description</span><input name="description" type="text" maxlength="1000" placeholder="Description"></label>
-                                    <label class="form-field"><span>Prix (TND)</span><input name="prix" type="number" min="0.01" step="0.01" placeholder="12.50" required></label>
-                                    <label class="form-field">
-                                        <span>Catégories du plat</span>
-                                        <select name="categorieIds" multiple size="4" required>
-                                            <option th:each="availableCategory : ${view.categories}"
-                                                    th:value="${availableCategory.id}"
-                                                    th:selected="${availableCategory.id == categorie.id}"
-                                                    th:text="${availableCategory.nom}">Catégorie</option>
-                                        </select>
-                                    </label>
-                                    <label class="form-field"><span>Préparation (minutes)</span><input name="tempsPreparation" type="number" min="0" value="0" required></label>
-                                    <label class="form-field"><span>Allergènes</span><input name="allergenes" type="text" maxlength="500" placeholder="Ex. gluten, lait"></label>
-                                    <label class="check-field"><input name="disponible" type="checkbox" value="true" checked> Disponible</label>
-                                    <button class="primary-button" type="submit">Créer le plat</button>
-                                </form>
-                            </details>
                         </div>
                     </div>
 
                     
+                    </div>
                 </article>
                 <div class="empty-menu-state" th:if="${menuViews.isEmpty()}">
                     <strong>Aucun menu pour le moment.</strong>

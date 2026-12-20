@@ -23,7 +23,7 @@ public class SecurityConfig {
         OidcUserService oidcUserService = new OidcUserService();
         return http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/css/**", "/img/**", "/webjars/**").permitAll()
+                        .requestMatchers("/css/**", "/img/**", "/js/**", "/webjars/**").permitAll()
                         .anyRequest().hasRole("ADMIN"))
                 .oauth2Login(oauth -> oauth
                         .userInfoEndpoint(userInfo -> userInfo.oidcUserService(request -> {

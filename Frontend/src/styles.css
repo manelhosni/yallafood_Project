@@ -1,1 +1,7 @@
 /* Global theme styles are loaded from public/css/ (bootstrap, aos, swiper, all.min, style, yalla). */
+app-restaurant-menu .menu-cover {
+  display: block;
+  width: min(100%, 720px);
+  max-height: 360px;
+  object-fit: cover;
+}

@@ -1,7 +1,7 @@
 <section class="yf-hero2">
-  <div class="container text-center" data-aos="fade-up">
+  <div class="container" data-aos="fade-up">
     <h1 class="htitle" style="font-size:2.8rem">Nos <span class="hl">restaurants</span></h1>
-    <p class="hdesc mx-auto">Découvrez les restaurants disponibles sur YallaFood.</p>
+    <p class="hdesc">Découvrez les restaurants disponibles sur YallaFood.</p>
   </div>
 </section>
 <section class="py-5">
@@ -21,41 +21,43 @@
         @for (restaurant of restaurants(); track restaurant.id) {
           <div class="col-md-6 col-lg-4">
             <article
-              class="yf-card h-100 p-0 overflow-hidden"
+              class="yf-card rest-card h-100 p-0 overflow-hidden"
               [style.opacity]="restaurant.disponible ? '1' : '0.55'"
               [style.filter]="restaurant.disponible ? null : 'grayscale(1)'"
               [attr.aria-disabled]="!restaurant.disponible"
             >
-              <img
-                [src]="imageForRestaurant(restaurant.id)"
-                [alt]="'Photo du restaurant ' + restaurant.nom"
-                loading="lazy"
-                style="height:200px;width:100%;object-fit:cover"
-              />
-              <div class="p-4">
-                <div class="d-flex justify-content-between align-items-start gap-2">
-                  <h2 class="h4 mb-2">
-                    <a class="text-reset text-decoration-none" [routerLink]="['/restaurant', restaurant.id]">
-                      {{ restaurant.nom }}
-                    </a>
-                  </h2>
-                  <span class="yf-chip" [class.ok]="restaurant.disponible" [class.hot]="!restaurant.disponible">
-                    {{ restaurant.disponible ? 'Ouvert' : 'Fermé' }}
-                  </span>
-                </div>
-                <p class="mb-2"><i class="fas fa-location-dot text-danger me-2"></i>{{ restaurant.adresse }}</p>
-                <p class="mb-2">
-                  <i class="fas fa-clock text-danger me-2"></i>
-                  {{ restaurant.horaireOuverture?.slice(0, 5) ?? '—' }} – {{ restaurant.horaireFermeture?.slice(0, 5) ?? '—' }}
-                </p>
-                @if (restaurant.telephone) {
-                  <p class="mb-0"><i class="fas fa-phone text-danger me-2"></i>{{ restaurant.telephone }}</p>
-                }
+              <div class="rest-media">
+                <img
+                  class="rest-img"
+                  [src]="imageForRestaurant(restaurant.id)"
+                  [alt]="'Photo du restaurant ' + restaurant.nom"
+                  loading="lazy"
+                />
+                <span class="yf-chip" [class.ok]="restaurant.disponible" [class.hot]="!restaurant.disponible">
+                  {{ restaurant.disponible ? 'Ouvert' : 'Fermé' }}
+                </span>
+              </div>
+              <div class="rest-body">
+                <h2>
+                  <a class="text-reset text-decoration-none" [routerLink]="['/restaurant', restaurant.id]">
+                    {{ restaurant.nom }}
+                  </a>
+                </h2>
+                <ul class="rest-meta">
+                  <li><i class="fas fa-location-dot"></i>{{ restaurant.adresse }}</li>
+                  <li>
+                    <i class="fas fa-clock"></i>
+                    {{ restaurant.horaireOuverture?.slice(0, 5) ?? '—' }} – {{ restaurant.horaireFermeture?.slice(0, 5) ?? '—' }}
+                  </li>
+                  @if (restaurant.telephone) {
+                    <li><i class="fas fa-phone"></i>{{ restaurant.telephone }}</li>
+                  }
+                </ul>
                 @if (!restaurant.disponible) {
-                  <p class="text-danger mt-3 mb-0" role="status">Les commandes ne sont pas disponibles actuellement.</p>
+                  <p class="text-danger mb-3" role="status">Les commandes ne sont pas disponibles actuellement.</p>
                 }
-                <a class="btn-red d-inline-flex mt-3" [routerLink]="['/restaurant', restaurant.id]">
-                  Voir le menu
+                <a class="rest-go" [routerLink]="['/restaurant', restaurant.id]">
+                  Voir le menu <i class="fas fa-arrow-right"></i>
                 </a>
               </div>
             </article>

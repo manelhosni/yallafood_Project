@@ -34,7 +34,7 @@ export interface MenuRecord {
   nom: string;
   description: string | null;
   statut: 'BROUILLON' | 'ACTIF' | 'INACTIF';
-  categorieIds: string[];
+  imageUrl: string | null;
 }
 
 export interface MenuCategoryRecord {

@@ -23,7 +23,21 @@ public record PlatRequest(
         @Size(max = 500, message = "La liste des allergènes ne peut pas dépasser 500 caractères.")
         String allergenes,
         @Size(max = 50, message = "Un plat ne peut pas contenir plus de 50 catégories.")
-        List<String> categorieIds) {
+        List<String> categorieIds,
+        @jakarta.validation.constraints.PositiveOrZero(message = "L'ordre doit être supérieur ou égal à zéro.")
+        Integer ordre) {
+
+    public PlatRequest(
+            String nom,
+            String description,
+            double prix,
+            String imageUrl,
+            Boolean disponible,
+            int tempsPreparation,
+            String allergenes,
+            List<String> categorieIds) {
+        this(nom, description, prix, imageUrl, disponible, tempsPreparation, allergenes, categorieIds, null);
+    }
 
     public PlatRequest(
             String nom,
@@ -33,6 +47,6 @@ public record PlatRequest(
             Boolean disponible,
             int tempsPreparation,
             String allergenes) {
-        this(nom, description, prix, imageUrl, disponible, tempsPreparation, allergenes, null);
+        this(nom, description, prix, imageUrl, disponible, tempsPreparation, allergenes, null, null);
     }
 }

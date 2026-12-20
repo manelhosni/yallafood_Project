@@ -1,15 +1,17 @@
-<section class="yf-hero2" style="padding:40px 0">
+<section class="yf-hero2">
   <div class="container">
-    <a routerLink="/restaurants"><i class="fas fa-arrow-left"></i> Restaurants</a>
+    <a class="back-link" routerLink="/restaurants"><i class="fas fa-arrow-left"></i> Restaurants</a>
     @if (restaurant(); as selectedRestaurant) {
-      <h1 class="htitle mt-2" style="font-size:2.5rem">{{ selectedRestaurant.nom }}</h1>
-      <p class="mb-0">{{ selectedRestaurant.adresse }}</p>
+      <h1 class="htitle mt-3">{{ selectedRestaurant.nom }}</h1>
+      <p class="mb-0"><i class="fas fa-location-dot me-2"></i>{{ selectedRestaurant.adresse }}</p>
+      <div class="hero-meta">
       <span class="yf-chip" [class.ok]="selectedRestaurant.disponible" [class.hot]="!selectedRestaurant.disponible">
         {{ selectedRestaurant.disponible ? 'Ouvert' : 'Fermé' }}
       </span>
-      @if (selectedRestaurant.telephone) {
-        <span class="yf-chip ms-1">{{ selectedRestaurant.telephone }}</span>
-      }
+        @if (selectedRestaurant.telephone) {
+          <span class="yf-chip"><i class="fas fa-phone me-1"></i>{{ selectedRestaurant.telephone }}</span>
+        }
+      </div>
     }
   </div>
 </section>
@@ -39,35 +41,48 @@
           </div>
 
           @for (menu of menus(); track menu.menu.id) {
-            <section class="mb-4" [attr.aria-labelledby]="'menu-' + menu.menu.id">
+            <section class="menu-block mb-5" [attr.aria-labelledby]="'menu-' + menu.menu.id">
+              @if (menu.menu.imageUrl) {
+                <img
+                  class="img-fluid rounded mb-3 menu-cover"
+                  [src]="imageForMenu(menu)"
+                  [alt]="'Image du menu ' + menu.menu.nom"
+                  loading="lazy"
+                  (error)="onMenuImageError($event)"
+                />
+              }
               <h2 class="h3" [id]="'menu-' + menu.menu.id">{{ menu.menu.nom }}</h2>
               @if (menu.menu.description) {
                 <p class="text-muted">{{ menu.menu.description }}</p>
               }
               @for (category of visibleCategories(menu.categories); track category.categorie.id) {
-                <h3 class="h5 mt-4">{{ category.categorie.nom }}</h3>
+                <h3 class="cat-title">{{ category.categorie.nom }}</h3>
                 <div class="row g-3">
                   @for (dish of category.plats; track dish.id) {
-                    <div class="col-sm-6">
+                    <div class="col-12">
                       <article class="yf-card dish">
                         <img [src]="imageForDish(dish)" [alt]="'Image de ' + dish.nom" loading="lazy" (error)="onDishImageError($event)" />
-                        <h4 class="h5 mt-2">{{ dish.nom }}</h4>
-                        @if (dish.description) {
-                          <p class="text-muted">{{ dish.description }}</p>
-                        }
-                        @if (dish.allergenes) {
-                          <small class="text-muted">Allergènes : {{ dish.allergenes }}</small>
-                        }
-                        <div class="d-flex justify-content-between align-items-center mt-2">
-                          <b class="text-danger">{{ dish.prix.toFixed(2) }} TND</b>
-                          <button
-                            type="button"
-                            class="btn-red"
-                            style="padding:8px 16px"
-                            [disabled]="!restaurant()?.disponible"
-                            [attr.aria-label]="'Ajouter ' + dish.nom + ' au panier'"
-                            (click)="addDish(dish)"
-                          >+</button>
+                        <div class="dish-body">
+                          <div class="dish-head">
+                            <h4>{{ dish.nom }}</h4>
+                            <span class="dish-dots" aria-hidden="true"></span>
+                            <b class="dish-price">{{ dish.prix.toFixed(2) }} TND</b>
+                          </div>
+                          @if (dish.description) {
+                            <p class="text-muted">{{ dish.description }}</p>
+                          }
+                          @if (dish.allergenes) {
+                            <small class="text-muted">Allergènes : {{ dish.allergenes }}</small>
+                          }
+                          <div class="dish-foot">
+                            <button
+                              type="button"
+                              class="dish-add"
+                              [disabled]="!restaurant()?.disponible"
+                              [attr.aria-label]="'Ajouter ' + dish.nom + ' au panier'"
+                              (click)="addDish(dish)"
+                            >+</button>
+                          </div>
                         </div>
                       </article>
                     </div>
@@ -99,21 +114,20 @@
                 }
               }
             </ul>
-            <div class="d-flex justify-content-between mb-3">
+            <div class="cart-total d-flex justify-content-between mb-3">
               <b>Total</b>
               <b>{{ totalAmount().toFixed(2) }} TND</b>
             </div>
             <div class="d-flex gap-2">
               <button
                 type="button"
-                class="btn-red"
-                style="background:var(--dark)"
+                class="btn-red cart-clear"
                 (click)="clearCart()"
               >
                 <i class="fas fa-trash"></i> Vider
               </button>
               <a
-                class="btn-red flex-fill justify-content-center"
+                class="btn-red cart-go flex-fill justify-content-center"
                 routerLink="/checkout"
                 (click)="goToCheckout($event)"
               >Commander</a>

@@ -56,6 +56,17 @@ button { font: inherit; }
 .profile-more { margin-left: auto; color: #d3aa90; letter-spacing: 2px; }
 
 .main-content { max-width: 1600px; min-height: 100vh; margin-left: 248px; padding: 0 38px; background: radial-gradient(ellipse at 92% 3%, rgba(244, 138, 10, .075), transparent 25%), #fff6ec; animation: page-arrive .55s ease-out both; }
+#overview { display: flex; flex-direction: column; }
+#overview > .topbar { order: 0; }
+#overview > .welcome-row { order: 1; }
+#overview > .demo-banner { order: 2; }
+#overview > .stats-grid { order: 3; }
+#overview > .content-grid { order: 4; }
+#overview > .orders-panel { order: 5; }
+#overview > #restaurateurs { order: 6; }
+#overview > #restaurants { order: 7; }
+#overview > .menu-management { order: 8; }
+#overview > .page-footer { order: 9; }
 .topbar { display: flex; height: 68px; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(58, 13, 13, .08); }
 .breadcrumb { color: #85837e; font-size: 11px; }
 .breadcrumb span { margin: 0 9px; color: #c9c6c0; }
@@ -119,6 +130,7 @@ h1 { margin: 8px 0 5px; font: 800 25px 'Poppins', sans-serif; letter-spacing: -.
 .menu-card-heading, .category-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
 .menu-card-heading h3 { margin: 4px 0; color: #343531; font: 700 15px 'Poppins', sans-serif; }
 .menu-card-heading p { margin: 0; color: #99968f; font-size: 9px; }
+.menu-thumbnail { display: block; width: min(100%, 360px); max-height: 180px; margin-bottom: 12px; border-radius: 12px; object-fit: cover; background: #fff0e0; }
 .menu-kicker { color: #b3a79a; font-size: 8px; font-weight: 700; letter-spacing: .7px; }
 .menu-status { display: inline-flex; align-items: center; padding: 5px 8px; border-radius: 20px; background: #fff5e3; color: #bd8a2c; font-size: 8px; font-weight: 700; white-space: nowrap; }
 .menu-status.status-active { background: #eaf7ed; color: #3a9d61; }
@@ -132,6 +144,12 @@ h1 { margin: 8px 0 5px; font: 800 25px 'Poppins', sans-serif; letter-spacing: -.
 .inline-editor[open] summary::before, .add-dish[open] summary::before { content: '−'; }
 .inline-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; padding: 12px; border: 1px solid #f1e7db; border-radius: 8px; background: #fffaf5; }
 .inline-form .primary-button { justify-self: start; align-self: end; }
+.image-upload-field { display: grid; gap: 8px; align-content: start; }
+.image-preview-wrap { position: relative; width: fit-content; max-width: 100%; }
+.image-upload-preview { display: block; width: min(100%, 220px); max-height: 120px; border-radius: 9px; object-fit: cover; background: #fff0e0; }
+.image-remove-button { position: absolute; top: 5px; right: 5px; display: grid; width: 25px; height: 25px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(58, 13, 13, .88); color: #fff; cursor: pointer; font: 700 17px/1 'Poppins', sans-serif; box-shadow: 0 2px 6px rgba(0, 0, 0, .2); }
+.image-remove-button:hover { background: var(--red); }
+.image-remove-button[hidden], .image-upload-preview[hidden] { display: none; }
 .category-list { display: grid; gap: 10px; margin-top: 12px; }
 .category-card { padding: 14px; border: 1px solid #efe9e1; border-radius: 11px; background: #fff; transition: border-color .2s ease, box-shadow .2s ease; }
 .category-card:hover { border-color: #f0d2b1; box-shadow: 0 6px 16px rgba(58,13,13,.045); }
@@ -150,9 +168,11 @@ h1 { margin: 8px 0 5px; font: 800 25px 'Poppins', sans-serif; letter-spacing: -.
 .category-create-form > strong { grid-column: 1 / -1; color: #716b65; font-size: 9px; }
 .category-create-form .primary-button { margin-bottom: 0; }
 .category-library { margin: 18px 0; padding: 16px; border: 1px solid #f1e7db; border-radius: 14px; background: #fffdfa; }
-.category-catalog-list { display: grid; gap: 8px; margin-top: 12px; }
-.category-catalog-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid #efe9e1; border-radius: 10px; background: #fff; }
-.category-catalog-item > strong { color: #453b35; font: 600 11px 'Poppins', sans-serif; }
+.category-catalog-wrap { max-height: 340px; margin-top: 12px; overflow: auto; overscroll-behavior: contain; }
+.category-catalog-table { width: 100%; min-width: 540px; }
+.category-catalog-table thead { position: sticky; top: 0; z-index: 1; background: #fffdfa; }
+.category-catalog-table th { background: #fffdfa; }
+.category-catalog-table td { vertical-align: middle; }
 .compact-empty { margin: 0; padding: 12px; font-size: 9px; }
 .empty-menu-state { display: grid; gap: 5px; padding: 24px; border: 1px dashed #e8d8c8; border-radius: 9px; color: #77756f; text-align: center; font-size: 10px; }
 .empty-menu-state strong { color: #48443f; font-size: 11px; }
@@ -302,7 +322,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
     .demo-banner { align-items: start; font-size: 9px; line-height: 1.5; }
     .form-grid { grid-template-columns: 1fr; }
     .inline-form, .category-create-form { grid-template-columns: 1fr; }
-    .category-catalog-item { align-items: flex-start; flex-direction: column; }
     .category-create-form > strong { grid-column: auto; }
     .compact-form, .dish-edit-form { min-width: min(80vw, 350px); }
     .restaurants-heading { align-items: start; flex-direction: column; }
@@ -483,8 +502,6 @@ td { padding-top: 12px; padding-bottom: 12px; font-size: 10px; }
 .category-create-form { gap: 12px; margin-top: 16px; padding-top: 16px; }
 .category-create-form > strong { color: var(--deep-red); font-size: 10px; }
 .category-library { padding: 20px; border-color: rgba(224,22,26,.12); border-radius: 16px; }
-.category-catalog-list { gap: 10px; }
-.category-catalog-item { min-width: 0; padding: 12px 14px; border-radius: 12px; }
 .empty-menu-state { gap: 7px; padding: 30px; border-color: rgba(224,22,26,.2); border-radius: 14px; background: rgba(255,255,255,.48); font-size: 11px; }
 .empty-menu-state strong { color: var(--deep-red); font: 700 17px 'Playfair Display', serif; }
 

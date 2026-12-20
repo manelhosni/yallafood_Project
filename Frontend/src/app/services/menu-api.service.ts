@@ -24,6 +24,10 @@ export class MenuApiService {
     return `${this.apiUrl}/${path.replace(/^\/+/, '')}`;
   }
 
+  menuImageUrl(imageUrl: string | null): string {
+    return this.dishImageUrl(imageUrl);
+  }
+
   getActiveMenusForRestaurant(restaurantId: number): Observable<CompleteMenuRecord[]> {
     return this.http
       .get<MenuListResponse>(`${this.apiUrl}/menus`, { params: { restaurantId } })

@@ -32,17 +32,25 @@ public class PlatImageStorageService {
     }
 
     public void replace(String platId, MultipartFile image) {
+        replace("platId", platId, image);
+    }
+
+    public void replaceMenu(String menuId, MultipartFile image) {
+        replace("menuId", menuId, image);
+    }
+
+    private void replace(String ownerField, String ownerId, MultipartFile image) {
         validate(image);
 
-        Query byPlat = Query.query(Criteria.where("metadata.platId").is(platId));
-        GridFSFile previous = gridFsTemplate.findOne(byPlat);
+        Query byOwner = Query.query(Criteria.where("metadata." + ownerField).is(ownerId));
+        GridFSFile previous = gridFsTemplate.findOne(byOwner);
         String contentType = image.getContentType().toLowerCase(Locale.ROOT);
         try {
             gridFsTemplate.store(
                     image.getInputStream(),
-                    "plat-" + platId,
+                    ownerField.replace("Id", "-") + ownerId,
                     contentType,
-                    new org.bson.Document("platId", platId).append("contentType", contentType));
+                    new org.bson.Document(ownerField, ownerId).append("contentType", contentType));
         } catch (IOException exception) {
             throw new IllegalStateException("Impossible de lire le fichier image envoyé.", exception);
         }
@@ -70,11 +78,19 @@ public class PlatImageStorageService {
     }
 
     public StoredImage findImage(String platId) {
+        return findImage("platId", platId);
+    }
+
+    public StoredImage findMenuImage(String menuId) {
+        return findImage("menuId", menuId);
+    }
+
+    private StoredImage findImage(String ownerField, String ownerId) {
         GridFSFile file = gridFsTemplate.findOne(
-                Query.query(Criteria.where("metadata.platId").is(platId)));
+                Query.query(Criteria.where("metadata." + ownerField).is(ownerId)));
         if (file == null) {
             throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "Image introuvable pour le plat : " + platId);
+                    HttpStatus.NOT_FOUND, "Image introuvable.");
         }
         org.bson.Document metadata = file.getMetadata();
         String contentType = metadata == null ? null : metadata.getString("contentType");
@@ -86,6 +102,10 @@ public class PlatImageStorageService {
 
     public void delete(String platId) {
         gridFsTemplate.delete(Query.query(Criteria.where("metadata.platId").is(platId)));
+    }
+
+    public void deleteMenu(String menuId) {
+        gridFsTemplate.delete(Query.query(Criteria.where("metadata.menuId").is(menuId)));
     }
 
     public record StoredImage(GridFsResource resource, String contentType) {

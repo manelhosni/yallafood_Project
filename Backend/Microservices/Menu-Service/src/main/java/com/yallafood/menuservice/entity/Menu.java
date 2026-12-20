@@ -1,14 +1,13 @@
 package com.yallafood.menuservice.entity;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-
 @Document(collection = "menus")
+@CompoundIndex(name = "menu_catalog_order_idx", def = "{'restaurantId': 1, 'statut': 1, 'ordre': 1}")
 public class Menu {
 
     @Id
@@ -19,8 +18,8 @@ public class Menu {
 
     private String nom;
     private String description;
-    @Indexed
-    private List<String> categorieIds = new ArrayList<>();
+    private String imageUrl;
+    private int ordre;
     private StatutMenu statut = StatutMenu.BROUILLON;
     private LocalDateTime dateCreation;
 
@@ -67,12 +66,20 @@ public class Menu {
         this.description = description;
     }
 
-    public List<String> getCategorieIds() {
-        return categorieIds == null ? List.of() : categorieIds;
+    public String getImageUrl() {
+        return imageUrl;
     }
 
-    public void setCategorieIds(List<String> categorieIds) {
-        this.categorieIds = categorieIds == null ? new ArrayList<>() : new ArrayList<>(categorieIds);
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
+    }
+
+    public int getOrdre() {
+        return ordre;
+    }
+
+    public void setOrdre(int ordre) {
+        this.ordre = ordre;
     }
 
     public StatutMenu getStatut() {

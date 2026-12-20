@@ -1,6 +1,7 @@
 package com.yallafood.menuservice.entity;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -8,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Document(collection = "plats")
+@CompoundIndex(name = "dish_menu_order_idx", def = "{'menuId': 1, 'ordre': 1}")
 public class Plat {
 
     @Id
@@ -25,6 +27,7 @@ public class Plat {
     private String description;
     private double prix;
     private String imageUrl;
+    private int ordre;
     private boolean disponible = true;
     private int tempsPreparation;
     private String allergenes;
@@ -137,6 +140,14 @@ public class Plat {
 
     public void setImageUrl(String imageUrl) {
         this.imageUrl = imageUrl;
+    }
+
+    public int getOrdre() {
+        return ordre;
+    }
+
+    public void setOrdre(int ordre) {
+        this.ordre = ordre;
     }
 
     public boolean isDisponible() {

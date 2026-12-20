@@ -11,5 +11,6 @@ public record MenuResponse(
         String description,
         StatutMenu statut,
         LocalDateTime dateCreation,
+        String imageUrl,
         RestaurantResponse restaurant) {
 }

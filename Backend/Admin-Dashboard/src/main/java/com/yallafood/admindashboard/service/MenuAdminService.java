@@ -6,6 +6,8 @@ import com.yallafood.admindashboard.dto.MenuAdminView;
 import com.yallafood.admindashboard.dto.PlatAdminDto;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.MultipartBodyBuilder;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
@@ -13,8 +15,8 @@ import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.multipart.MultipartFile;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,32 +51,47 @@ public class MenuAdminService {
                 .build();
     }
 
-    public List<MenuAdminView> getMenus() {
-        MenuListEnvelope response = restClient.get()
-                .uri("/menus")
+    public List<MenuAdminDto> getMenus(Integer restaurantId, String statut, String search) {
+        MenuCatalogEnvelope response = restClient.get()
+                .uri(uriBuilder -> {
+                    var builder = uriBuilder.path("/menus/admin");
+                    if (restaurantId != null) {
+                        builder.queryParam("restaurantId", restaurantId);
+                    }
+                    if (statut != null && !statut.isBlank()) {
+                        builder.queryParam("statut", statut);
+                    }
+                    if (search != null && !search.isBlank()) {
+                        builder.queryParam("search", search);
+                    }
+                    return builder.build();
+                })
                 .retrieve()
-                .body(MenuListEnvelope.class);
-        if (response == null || response.menus() == null) {
-            return List.of();
+                .body(MenuCatalogEnvelope.class);
+        if (response == null) {
+            throw new IllegalStateException("Le Menu-Service n'a pas renvoyé le catalogue des menus.");
         }
+        return response.menus() == null ? List.of() : response.menus();
+    }
 
-        List<MenuAdminView> views = new ArrayList<>();
-        for (MenuAdminDto menu : response.menus()) {
-            MenuCompleteEnvelope complete = restClient.get()
-                    .uri("/menus/{id}/complet", menu.id())
-                    .retrieve()
-                    .body(MenuCompleteEnvelope.class);
-            List<CategorieAdminDto> categories = complete.menu().categories().stream()
-                    .map(category -> new CategorieAdminDto(
-                            category.categorie().id(),
-                            category.categorie().menuId(),
-                            category.categorie().nom(),
-                            category.categorie().ordre(),
-                            category.plats()))
-                    .toList();
-            views.add(new MenuAdminView(menu, categories));
+    public MenuAdminView getMenuDetails(String menuId) {
+        MenuCompleteEnvelope complete = restClient.get()
+                .uri(uriBuilder -> uriBuilder.path("/menus/{id}/complet")
+                        .build(menuId))
+                .retrieve()
+                .body(MenuCompleteEnvelope.class);
+        if (complete == null || complete.menu() == null) {
+            throw new IllegalStateException("Le Menu-Service n'a pas renvoyé le détail du menu.");
         }
-        return views;
+        List<CategorieAdminDto> categories = complete.menu().categories().stream()
+                .map(category -> new CategorieAdminDto(
+                        category.categorie().id(),
+                        category.categorie().menuId(),
+                        category.categorie().nom(),
+                        category.categorie().ordre(),
+                        category.plats()))
+                .toList();
+        return new MenuAdminView(complete.menu().menu(), categories);
     }
 
     public List<CategorieAdminDto> getCategories() {
@@ -91,19 +108,23 @@ public class MenuAdminService {
                 .toList();
     }
 
-    public void createMenu(
+    public String createMenu(
             Integer restaurantId,
             String nom,
             String description,
             String statut,
-            List<String> categorieIds) {
+            int ordre) {
         Map<String, Object> body = new HashMap<>();
         body.put("restaurantId", restaurantId);
         body.put("nom", nom);
         body.put("description", description);
         body.put("statut", statut);
-        body.put("categorieIds", categorieIds == null ? List.of() : categorieIds);
-        restClient.post().uri("/menus").body(body).retrieve().toBodilessEntity();
+        body.put("ordre", ordre);
+        MenuAdminDto created = restClient.post().uri("/menus").body(body).retrieve().body(MenuAdminDto.class);
+        if (created == null || created.id() == null) {
+            throw new IllegalStateException("Le Menu-Service n'a pas renvoyé l'identifiant du menu créé.");
+        }
+        return created.id();
     }
 
     public void updateMenu(
@@ -112,14 +133,22 @@ public class MenuAdminService {
             String nom,
             String description,
             String statut,
-            List<String> categorieIds) {
+            int ordre) {
         Map<String, Object> body = new HashMap<>();
         body.put("restaurantId", restaurantId);
         body.put("nom", nom);
         body.put("description", description);
         body.put("statut", statut);
-        body.put("categorieIds", categorieIds == null ? List.of() : categorieIds);
+        body.put("ordre", ordre);
         restClient.put().uri("/menus/{id}", id).body(body).retrieve().toBodilessEntity();
+    }
+
+    public void uploadMenuImage(String menuId, MultipartFile image) {
+        uploadImage("/menus/{id}/image", menuId, image);
+    }
+
+    public void deleteMenuImage(String menuId) {
+        restClient.delete().uri("/menus/{id}/image", menuId).retrieve().toBodilessEntity();
     }
 
     public void deleteMenu(String id) {
@@ -148,12 +177,21 @@ public class MenuAdminService {
             double prix,
             boolean disponible,
             int tempsPreparation,
-            String allergenes) {
-        Map<String, Object> body = platBody(nom, description, prix, disponible, tempsPreparation, allergenes);
+            String allergenes,
+            int ordre) {
+        Map<String, Object> body = platBody(nom, description, prix, disponible, tempsPreparation, allergenes, ordre);
         body.put("categorieIds", categorieIds);
         PlatAdminDto created = restClient.post().uri("/menus/{id}/plats", menuId)
                 .body(body).retrieve().body(PlatAdminDto.class);
         return requireCreatedId(created);
+    }
+
+    public void uploadPlatImage(String platId, MultipartFile image) {
+        uploadImage("/menus/plats/{id}/image", platId, image);
+    }
+
+    public void deletePlatImage(String platId) {
+        restClient.delete().uri("/menus/plats/{id}/image", platId).retrieve().toBodilessEntity();
     }
 
     public void updatePlat(
@@ -165,8 +203,9 @@ public class MenuAdminService {
             double prix,
             boolean disponible,
             int tempsPreparation,
-            String allergenes) {
-        Map<String, Object> body = platBody(nom, description, prix, disponible, tempsPreparation, allergenes);
+            String allergenes,
+            int ordre) {
+        Map<String, Object> body = platBody(nom, description, prix, disponible, tempsPreparation, allergenes, ordre);
         body.put("categorieIds", categorieIds);
         restClient.put().uri("/menus/{menuId}/plats/{id}", menuId, id)
                 .body(body)
@@ -182,6 +221,26 @@ public class MenuAdminService {
                 .retrieve().toEntity(byte[].class);
     }
 
+    public ResponseEntity<byte[]> getMenuImage(String id) {
+        return restClient.get().uri("/menus/{id}/image", id)
+                .retrieve().toEntity(byte[].class);
+    }
+
+    private void uploadImage(String path, String id, MultipartFile image) {
+        MultipartBodyBuilder multipart = new MultipartBodyBuilder();
+        multipart.part("image", image.getResource())
+                .filename(image.getOriginalFilename())
+                .contentType(image.getContentType() == null
+                        ? MediaType.APPLICATION_OCTET_STREAM
+                        : MediaType.parseMediaType(image.getContentType()));
+        restClient.post()
+                .uri(path, id)
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(multipart.build())
+                .retrieve()
+                .toBodilessEntity();
+    }
+
     private static String requireCreatedId(PlatAdminDto created) {
         if (created == null || created.id() == null) {
             throw new IllegalStateException("Le Menu-Service n'a pas renvoyé l'identifiant du plat créé.");
@@ -195,7 +254,8 @@ public class MenuAdminService {
             double prix,
             boolean disponible,
             int tempsPreparation,
-            String allergenes) {
+            String allergenes,
+            int ordre) {
         Map<String, Object> body = new HashMap<>();
         body.put("nom", nom);
         body.put("description", description);
@@ -203,17 +263,18 @@ public class MenuAdminService {
         body.put("disponible", disponible);
         body.put("tempsPreparation", tempsPreparation);
         body.put("allergenes", allergenes);
+        body.put("ordre", ordre);
         return body;
     }
 
-    private record MenuListEnvelope(String instance_port, List<MenuAdminDto> menus) {
+    private record MenuCatalogEnvelope(
+            String instance_port,
+            List<MenuAdminDto> menus) {
     }
 
-    private record MenuCompleteEnvelope(String instance_port, MenuCompleteDto menu) {
-    }
+    private record MenuCompleteEnvelope(String instance_port, MenuCompleteDto menu) { }
 
-    private record MenuCompleteDto(MenuAdminDto menu, List<CategorieCompleteDto> categories) {
-    }
+    private record MenuCompleteDto(MenuAdminDto menu, List<CategorieCompleteDto> categories) { }
 
     private record CategorieCompleteDto(CategorieAdminDto categorie, List<PlatAdminDto> plats) {
     }

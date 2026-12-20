@@ -1,7 +1,6 @@
 package com.yallafood.admindashboard.dto;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 public record MenuAdminDto(
         String id,
@@ -10,7 +9,19 @@ public record MenuAdminDto(
         String description,
         String statut,
         LocalDateTime dateCreation,
-        List<String> categorieIds) {
+        String imageUrl,
+        int ordre) {
+
+    public MenuAdminDto(
+            String id,
+            Integer restaurantId,
+            String nom,
+            String description,
+            String statut,
+            LocalDateTime dateCreation,
+            String imageUrl) {
+        this(id, restaurantId, nom, description, statut, dateCreation, imageUrl, 0);
+    }
 
     public MenuAdminDto(
             String id,
@@ -19,6 +30,6 @@ public record MenuAdminDto(
             String description,
             String statut,
             LocalDateTime dateCreation) {
-        this(id, restaurantId, nom, description, statut, dateCreation, List.of());
+        this(id, restaurantId, nom, description, statut, dateCreation, null, 0);
     }
 }

@@ -1,0 +1,84 @@
+/* ==========================================================================
+   YallaFood Admin — Menus & plats : refonte visuelle (CSS uniquement)
+   Chargé après menus-experience.css. Aucune structure, URL ou formulaire modifié.
+   ========================================================================== */
+.menus-page{--ink:#2A0B0D;--harissa:#C8171E;--saffron:#F4A21D;--olive:#3F5E3A;--sand:#F7EEDF;--paper:#FFFBF4;--ln:rgba(42,11,13,.12);
+    --f-display:"Fraunces",Georgia,serif;--f-body:"Figtree",system-ui,sans-serif;font-family:var(--f-body)}
+.menus-page h1,.menus-page h2,.menus-page h3,.menus-page h4{font-family:var(--f-display);font-weight:600;letter-spacing:-.01em}
+.menus-page .menu-kicker{text-transform:none;letter-spacing:0;font-size:.82rem;color:#7a5a56;font-weight:600}
+.menus-page .menu-card-heading .menu-kicker{display:none}
+.menus-page :focus-visible{outline:3px solid var(--saffron);outline-offset:2px}
+
+/* Bandeau : plats qui défilent, halos chauds */
+.menus-page .menu-hero{background:radial-gradient(circle at 15% 40%,rgba(200,23,30,.55),transparent 40%),radial-gradient(circle at 85% 70%,rgba(244,162,29,.3),transparent 38%),var(--ink);
+    background-size:160% 160%,160% 160%,auto;animation:v2Glow 14s ease-in-out infinite alternate,soft-rise .6s var(--ease) both;border-radius:26px}
+.menus-page .menu-hero::before{opacity:1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cg fill='none' stroke='%23F4A21D' stroke-opacity='.3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate(18 22) rotate(-12)'%3E%3Cpath d='M0 0Q22-8 44 0L22 46Z'/%3E%3Ccircle cx='14' cy='9' r='4'/%3E%3Ccircle cx='30' cy='11' r='3'/%3E%3Ccircle cx='22' cy='26' r='3.5'/%3E%3C/g%3E%3Cg transform='translate(115 18) rotate(8)'%3E%3Cpath d='M0 14Q0 0 22 0Q44 0 44 14Z'/%3E%3Cpath d='M0 20H44M0 25q5 5 11 0t11 0 11 0 11 0'/%3E%3Cpath d='M0 31H44V35Q44 40 38 40H6Q0 40 0 35Z'/%3E%3C/g%3E%3Cg transform='translate(24 112) rotate(10)'%3E%3Cpath d='M2 0Q34 0 36 32Q37 46 22 50Q28 30 10 18Q2 13 2 0Z'/%3E%3Cpath d='M2 0Q0-9 8-12'/%3E%3C/g%3E%3Cg transform='translate(118 118) rotate(-6)'%3E%3Cpath d='M2 0H34L30 38H6Z'/%3E%3Cpath d='M4 12H32'/%3E%3Cpath d='M12-6q-4-6 0-12M24-6q-4-6 0-12'/%3E%3C/g%3E%3Cg transform='translate(84 78)'%3E%3Cellipse cx='12' cy='10' rx='14' ry='10' transform='rotate(-25 12 10)'/%3E%3Cpath d='M-2 4Q-6 2-4-2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") 0 0/200px 200px;
+    -webkit-mask-image:linear-gradient(100deg,transparent 5%,#000 55%);mask-image:linear-gradient(100deg,transparent 5%,#000 55%);animation:v2Drift 40s linear infinite}
+.menus-page .hero-tag{text-transform:none;letter-spacing:0;color:var(--saffron);font-weight:600}
+.menus-page .hero-copy strong{font-family:var(--f-display);font-weight:600}
+@keyframes v2Drift{to{background-position:200px 200px}}
+@keyframes v2Glow{to{background-position:100% 100%,0 0,0 0}}
+
+/* Cartes de menu */
+.menus-page .menu-card{scroll-margin-top:24px;background:#fff;border:1px solid var(--ln);border-radius:24px;box-shadow:0 1px 2px rgba(42,11,13,.05),0 10px 30px rgba(42,11,13,.06)}
+.menus-page .menu-card-heading{align-items:flex-start;gap:18px}
+.menus-page .menu-card-heading>div{display:grid;grid-template-columns:auto 1fr;column-gap:20px;align-items:center}
+.menus-page .menu-thumbnail{grid-row:1/4;width:150px;height:150px;object-fit:cover;border-radius:75px 75px 18px 18px;box-shadow:0 0 0 4px #fff,0 0 0 5px var(--ln)}
+.menus-page .menu-card-heading h3{font-size:1.7rem;margin:0}
+.menus-page .menu-card-heading p{color:#7a5a56;max-width:60ch}
+.menus-page .menu-card-heading>div>:not(.menu-thumbnail){grid-column:2}
+.menus-page .menu-card-heading>div:not(:has(.menu-thumbnail))>*{grid-column:1/-1}
+
+/* Statuts */
+.menus-page .menu-status{border-radius:999px;font-weight:700;text-transform:none;letter-spacing:0;background:var(--sand);color:var(--ink)}
+.menus-page .menu-status.status-active{background:var(--olive);color:#fff}
+.menus-page .menu-status.status-inactive{background:var(--harissa);color:#fff}
+
+/* Catégories : titre italique + filet pointillé */
+.menus-page .category-card{background:var(--paper);border:1px solid var(--ln);border-radius:20px;box-shadow:none}
+.menus-page .category-heading h4{font-size:1.4rem;font-style:italic;color:var(--harissa);display:flex;align-items:center;gap:14px}
+.menus-page .category-heading h4::after{content:"";flex:1;height:1px;min-width:40px;background:repeating-linear-gradient(90deg,var(--ln) 0 6px,transparent 6px 12px);transform:none;width:auto;opacity:1}
+
+/* Plats : le tableau devient une grille de cartes */
+.menus-page .category-card .table-wrap{overflow:visible;border:0;background:none;box-shadow:none;padding:0}
+.menus-page .dish-table,.menus-page .dish-table tbody{display:block;width:100%;min-width:0;border:0}
+.menus-page .dish-table thead{display:none}
+.menus-page .dish-table tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.menus-page .dish-table tbody tr{display:grid;grid-template-columns:auto auto 1fr;grid-template-areas:"main main main" "price status prep" "act act act";
+    gap:10px 12px;align-items:center;padding:12px;background:#fff;border:1px solid var(--ln);border-radius:20px;box-shadow:0 1px 2px rgba(42,11,13,.05)}
+.menus-page .dish-table tbody tr:hover{box-shadow:0 12px 28px rgba(42,11,13,.12);transform:none}
+.menus-page .dish-table tbody tr:has(details[open]){grid-column:1/-1}
+.menus-page .dish-table td{display:block;padding:0;border:0;background:none}
+.menus-page .dish-table td:nth-child(1){grid-area:main;display:grid;gap:4px}
+.menus-page .dish-table td:nth-child(2){grid-area:price;font-family:var(--f-display);font-size:1.3rem;font-weight:600;color:var(--harissa)}
+.menus-page .dish-table td:nth-child(3){grid-area:status}
+.menus-page .dish-table td:nth-child(4){grid-area:prep;justify-self:end;font-size:.85rem;color:#7a5a56}
+.menus-page .dish-table td:nth-child(4)::before{content:"⏱ "}
+.menus-page .dish-table td:nth-child(5){grid-area:act;padding-top:10px;border-top:1px dashed var(--ln)}
+.menus-page .dish-thumbnail{width:100%;height:150px;object-fit:cover;border-radius:56px 56px 14px 14px;margin-bottom:6px}
+.menus-page .dish-table .restaurant-name{font-family:var(--f-display);font-size:1.2rem;color:var(--ink)}
+.menus-page .dish-description{color:#7a5a56;line-height:1.45;white-space:normal}
+
+/* Boutons */
+.menus-page .primary-button{background:var(--ink);color:var(--paper);border-radius:999px;box-shadow:none;font-weight:700}
+.menus-page .primary-button:hover:not(:disabled){background:var(--harissa)}
+.menus-page .delete-action{border-radius:999px}
+.menus-page .menu-form,.menus-page .category-library{border-radius:22px}
+.menus-page .menu-actions{flex-wrap:wrap}
+.menus-page .manage-dishes{display:block;width:100%;margin-top:14px}
+.menus-page .manage-dishes>summary{display:inline-flex;align-items:center;cursor:pointer;list-style:none;border:1px solid rgba(166,78,55,.2);border-radius:999px;padding:6px 12px;background:#fff;color:#a64e37;font-size:10px;font-weight:700;transition:background .2s ease,color .2s ease}
+.menus-page .manage-dishes>summary::-webkit-details-marker{display:none}
+.menus-page .manage-dishes>summary::before{content:"+";display:inline-grid;width:16px;height:16px;margin-right:7px;place-items:center;border-radius:50%;background:var(--harissa);color:#fff;font-size:12px;line-height:1}
+.menus-page .manage-dishes[open]>summary::before{content:"−"}
+.menus-page .manage-dishes>summary:hover{background:#fff0e0;color:var(--harissa)}
+.menus-page .menu-details-content{display:block;width:100%;margin-top:14px}
+.menus-page .menu-details-content[aria-busy="true"]{min-height:44px;color:#7a5a56}
+.menus-page .menu-details>.action-button{display:inline-flex;margin:0 0 16px}
+.menus-page .menu-details .category-list,.menus-page .menu-list{max-height:none;overflow:visible;padding:8px}
+
+@media(max-width:640px){
+    .menus-page .menu-card-heading>div{grid-template-columns:1fr}
+    .menus-page .menu-thumbnail{grid-row:auto;width:100%;height:170px;border-radius:85px 85px 18px 18px}
+    .menus-page .menu-card-heading>div>:not(.menu-thumbnail){grid-column:1}
+}
+@media(prefers-reduced-motion:reduce){.menus-page .menu-hero,.menus-page .menu-hero::before{animation:none!important}}

@@ -5,8 +5,7 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.List;
 
-public interface MenuRepository extends MongoRepository<Menu, String> {
+public interface MenuRepository extends MongoRepository<Menu, String>, MenuCatalogRepository {
     List<Menu> findByRestaurantId(Integer restaurantId);
 
-    List<Menu> findByCategorieIdsContaining(String categorieId);
 }

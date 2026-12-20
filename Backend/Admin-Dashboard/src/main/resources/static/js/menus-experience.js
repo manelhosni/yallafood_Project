@@ -1,23 +1,44 @@
-/* YallaFood — Menus & plats : animations et finitions visuelles.
-   Aucune logique métier : ce script ne modifie ni les formulaires, ni les URLs, ni les données. */
+/* YallaFood — Menus & plats : interactions et finitions visuelles. */
 document.addEventListener('DOMContentLoaded', () => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const $ = (sel, root = document) => root.querySelector(sel);
     const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
     const fmt = new Intl.NumberFormat('fr-FR');
 
-    /* ---------- Aperçu local des images de plats ---------- */
-    $$('input[type="file"][name="image"]').forEach((input) => {
-        const preview = $('[data-image-preview]', input.closest('label'));
-        if (!preview) return;
+    /* ---------- Aperçu et suppression des images dans les formulaires ---------- */
+    const initializeImagePickers = (root) => $$('[data-image-picker]', root).forEach((picker) => {
+        if (picker.dataset['imagePickerInitialized'] === 'true') return;
+        picker.dataset['imagePickerInitialized'] = 'true';
+        const input = $('[data-image-input]', picker);
+        const preview = $('[data-image-preview]', picker);
+        const removeButton = $('[data-remove-image]', picker);
+        const removeFlag = $('[data-remove-image-flag]', picker);
+        if (!input || !preview || !removeButton || !removeFlag) return;
+
+        const hasExistingImage = picker.dataset['hasExistingImage'] === 'true';
+        const originalSrc = preview.getAttribute('src');
+        const releaseObjectUrl = () => {
+            if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+            delete preview.dataset.objectUrl;
+        };
+        const restoreExistingImage = () => {
+            if (hasExistingImage && originalSrc) {
+                preview.src = originalSrc;
+                preview.hidden = false;
+                removeButton.hidden = false;
+            } else {
+                preview.removeAttribute('src');
+                preview.hidden = true;
+                removeButton.hidden = true;
+            }
+        };
 
         input.addEventListener('change', () => {
-            if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+            releaseObjectUrl();
             const file = input.files?.[0];
             if (!file || !file.type.startsWith('image/')) {
-                preview.hidden = true;
-                preview.removeAttribute('src');
-                delete preview.dataset.objectUrl;
+                removeFlag.value = 'false';
+                restoreExistingImage();
                 return;
             }
 
@@ -25,7 +46,73 @@ document.addEventListener('DOMContentLoaded', () => {
             preview.dataset.objectUrl = objectUrl;
             preview.src = objectUrl;
             preview.hidden = false;
+            removeFlag.value = 'false';
+            removeButton.hidden = false;
         });
+        removeButton.addEventListener('click', () => {
+            releaseObjectUrl();
+            input.value = '';
+            preview.removeAttribute('src');
+            preview.hidden = true;
+            removeButton.hidden = true;
+            removeFlag.value = hasExistingImage ? 'true' : 'false';
+        });
+    });
+    initializeImagePickers(document);
+
+    /* ---------- Ouverture du catalogue du menu sans recharger la page ---------- */
+    const loadMenuDetails = async (disclosure) => {
+        const content = $('[data-menu-details-content]', disclosure);
+        if (!content || disclosure.dataset['loaded'] === 'true' || disclosure.dataset['loading'] === 'true') return;
+
+        disclosure.dataset['loading'] = 'true';
+        content.setAttribute('aria-busy', 'true');
+        content.textContent = 'Chargement des catégories et des plats…';
+        try {
+            const response = await fetch(disclosure.dataset['detailsUrl'], {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+            const fragment = document.createElement('template');
+            fragment.innerHTML = await response.text();
+            const details = $('.menu-details', fragment.content);
+            if (!details) throw new Error('Le détail du menu est indisponible.');
+
+            content.replaceChildren(details);
+            initializeImagePickers(content);
+            disclosure.dataset['loaded'] = 'true';
+        } catch (error) {
+            console.error('Échec du chargement des catégories et des plats.', error);
+            content.textContent = 'Impossible de charger les catégories et les plats. Fermez puis rouvrez cette section pour réessayer.';
+        } finally {
+            disclosure.dataset['loading'] = 'false';
+            content.setAttribute('aria-busy', 'false');
+        }
+    };
+
+    $$('[data-menu-details]').forEach((disclosure) => {
+        const summary = $('summary', disclosure);
+        const updateLabel = () => {
+            if (summary) {
+                summary.textContent = disclosure.open
+                    ? summary.dataset['closeLabel']
+                    : summary.dataset['openLabel'];
+            }
+        };
+        summary?.addEventListener('click', () => {
+            if (!disclosure.open) {
+                requestAnimationFrame(() => {
+                    if (disclosure.open) loadMenuDetails(disclosure);
+                });
+            }
+        });
+        disclosure.addEventListener('toggle', () => {
+            updateLabel();
+            if (disclosure.open) loadMenuDetails(disclosure);
+        });
+        updateLabel();
+        if (disclosure.open) loadMenuDetails(disclosure);
     });
 
     /* ---------- 1. Barre de progression du scroll ---------- */
@@ -43,6 +130,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* ---------- 2. Compteurs du hero (lus depuis le DOM) ---------- */
     const cards = $$('.menu-card');
+    const selectedMenuCard = $('.menu-card[data-selected="true"]');
+    if (selectedMenuCard) {
+        requestAnimationFrame(() => selectedMenuCard.scrollIntoView({
+            behavior: reduced ? 'auto' : 'smooth',
+            block: 'start'
+        }));
+    }
     const categories = $$('.category-card');
     const plats = $$('.dish-table tbody tr');
     const dispo = plats.filter((row) => $('.menu-status.status-active', row)).length;
