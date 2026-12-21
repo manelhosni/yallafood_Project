@@ -1,0 +1,2 @@
+mysql/init/*.sh text eol=lf
+keycloak/*.sh text eol=lf

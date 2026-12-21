@@ -5,14 +5,6 @@
 
 .menus-page { --ease: cubic-bezier(.22, 1, .36, 1); }
 
-/* ---- Barre de progression du scroll ---------------------------------- */
-.scroll-progress {
-    position: fixed; inset: 0 0 auto 0; z-index: 50; height: 3px;
-    background: linear-gradient(90deg, var(--red), var(--orange), #ffd166);
-    transform: scaleX(var(--scroll, 0)); transform-origin: 0 50%;
-    box-shadow: 0 0 12px rgba(244, 138, 10, .55);
-}
-
 /* ---- Titre : reflet qui glisse --------------------------------------- */
 .menus-page .welcome-row h1 {
     background: linear-gradient(100deg, #3a0d0d 20%, var(--red) 45%, var(--orange) 55%, #3a0d0d 80%);
@@ -22,57 +14,6 @@
 .menus-page .welcome-row h1 .wave { -webkit-text-fill-color: var(--red); display: inline-block; animation: wave-hand 2.8s ease-in-out infinite; transform-origin: 70% 80%; }
 @keyframes title-shine { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
 @keyframes wave-hand { 0%, 60%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(14deg); } 20%, 40% { transform: rotate(-8deg); } 50% { transform: rotate(10deg); } }
-
-/* ---- Bandeau hero ----------------------------------------------------- */
-.menu-hero {
-    position: relative; isolation: isolate; display: flex; flex-wrap: wrap; align-items: center;
-    justify-content: space-between; gap: 22px; margin-bottom: 20px; padding: 26px 30px; overflow: hidden;
-    border-radius: 24px; color: #fff;
-    background: linear-gradient(120deg, #3a0d0d 0%, #7d1410 48%, #e0161a 100%);
-    background-size: 160% 160%; animation: hero-flow 14s ease-in-out infinite alternate, soft-rise .6s var(--ease) both;
-    box-shadow: 0 22px 46px rgba(58, 13, 13, .22);
-}
-@keyframes hero-flow { from { background-position: 0 50%; } to { background-position: 100% 50%; } }
-.menu-hero::before {                      /* motif de points type nappe */
-    position: absolute; inset: 0; z-index: -1; content: ""; opacity: .16;
-    background-image: radial-gradient(#fff 1.2px, transparent 1.6px); background-size: 22px 22px;
-    mask-image: linear-gradient(100deg, transparent 10%, #000 90%);
-    -webkit-mask-image: linear-gradient(100deg, transparent 10%, #000 90%);
-}
-.hero-glow {
-    position: absolute; z-index: -1; width: 340px; height: 340px; left: var(--gx, 70%); top: var(--gy, 20%);
-    translate: -50% -50%; border-radius: 50%; pointer-events: none;
-    background: radial-gradient(circle, rgba(255, 190, 90, .55), transparent 65%);
-    transition: left .35s ease-out, top .35s ease-out;
-}
-.hero-floaters span {
-    position: absolute; left: var(--x); top: var(--y); font-size: var(--s); line-height: 1; opacity: .9;
-    filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .28));
-    translate: var(--px, 0) var(--py, 0); transition: translate .4s ease-out;
-    animation: floaty 6s ease-in-out var(--d) infinite;
-}
-@keyframes floaty { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-14px) rotate(7deg); } }
-.hero-copy, .hero-stats { position: relative; z-index: 1; }
-.hero-copy { display: grid; gap: 8px; max-width: 360px; }
-.hero-tag { display: inline-flex; align-items: center; gap: 7px; color: #ffcf8a; font-size: 9px; font-weight: 700; letter-spacing: 1.3px; }
-.hero-tag::before { width: 7px; height: 7px; border-radius: 50%; background: #7dffa8; content: ""; animation: live-dot 1.8s ease-out infinite; }
-@keyframes live-dot { 0% { box-shadow: 0 0 0 0 rgba(125, 255, 168, .7); } 80%, 100% { box-shadow: 0 0 0 9px rgba(125, 255, 168, 0); } }
-.hero-copy strong { font: 800 clamp(18px, 2.2vw, 25px)/1.2 'Playfair Display', serif; }
-.hero-stats { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.hero-stats li {
-    display: grid; min-width: 92px; gap: 2px; padding: 12px 16px; place-items: center; border: 1px solid rgba(255, 255, 255, .22);
-    border-radius: 16px; background: rgba(255, 255, 255, .12); backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px); transition: transform .3s var(--ease), background .3s ease;
-}
-.hero-stats li:hover { transform: translateY(-4px) scale(1.04); background: rgba(255, 255, 255, .2); }
-.hero-stats b { font: 800 26px/1 'Poppins', sans-serif; font-variant-numeric: tabular-nums; }
-.hero-stats span { color: #ffe0bd; font-size: 9px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; }
-.hero-stats .hero-ring { position: relative; padding-top: 17px; }
-.hero-ring span { margin-top: 9px; }
-.hero-ring svg { position: absolute; top: 6px; left: 50%; width: 46px; height: 46px; translate: -50% 0; rotate: -90deg; opacity: .95; pointer-events: none; }
-.ring-bg, .ring-fg { fill: none; stroke-width: 1.6; }
-.ring-bg { stroke: rgba(255, 255, 255, .14); }
-.ring-fg { stroke: #7dffa8; stroke-linecap: round; stroke-dasharray: 97.4; stroke-dashoffset: calc(97.4 - 97.4 * var(--ring, 0)); transition: stroke-dashoffset 1.4s var(--ease); }
 
 /* ---- Panneau & formulaire de création --------------------------------- */
 .menus-page .menu-management { position: relative; overflow: hidden; }
@@ -194,24 +135,18 @@ button.is-loading::before { position: absolute; top: 50%; left: 50%; width: 15px
 /* ---- État vide : assiette qui rebondit -------------------------------- */
 .menus-page .empty-menu-state::before { margin: 0 auto 4px; font-size: 44px; line-height: 1; content: "🍽️"; animation: plate-bounce 2.4s var(--ease) infinite; }
 .menus-page .compact-empty::before { margin-right: 8px; content: "🥄"; display: inline-block; animation: floaty 4s ease-in-out infinite; }
-@keyframes plate-bounce { 0%, 100% { transform: translateY(0) rotate(-6deg); } 40% { transform: translateY(-14px) rotate(6deg); } 60% { transform: translateY(0) scale(1.08, .92); } }
 
 /* ---- Pied de page ----------------------------------------------------- */
 .menus-page .page-footer span:first-child::before { margin-right: 6px; content: "🍅"; }
 
 /* ---- Responsive ------------------------------------------------------- */
 @media (max-width: 820px) {
-    .menu-hero { padding: 22px 18px; }
-    .hero-stats { width: 100%; }
-    .hero-stats li { flex: 1 1 78px; min-width: 0; }
     .menus-page .category-card:hover { transform: none; }
 }
-@media (hover: none) { .hero-floaters span { translate: 0 0 !important; } }
 
 /* ---- Accessibilité : mouvement réduit --------------------------------- */
 @media (prefers-reduced-motion: reduce) {
     .reveal, .row-reveal { opacity: 1 !important; transform: none !important; }
     .menus-page .welcome-row h1 { animation: none; }
-    .menu-hero, .hero-floaters span, .menus-page .menu-management::before { animation: none !important; }
-    .scroll-progress { display: none; }
+    .menus-page .menu-management::before { animation: none !important; }
 }

@@ -1,8 +1,24 @@
 package com.yallafood.admindashboard;
 
 import com.yallafood.admindashboard.dto.RestaurantForm;
+import com.yallafood.admindashboard.dto.RestaurantSummary;
 import com.yallafood.admindashboard.dto.RestaurateurForm;
+import com.yallafood.admindashboard.dto.CategorieAdminDto;
+import com.yallafood.admindashboard.dto.CommandeAdminDto;
+import com.yallafood.admindashboard.dto.CommandeAdminForm;
+import com.yallafood.admindashboard.dto.CommandeLigneForm;
+import com.yallafood.admindashboard.dto.CommandePlatOptionAdminDto;
+import com.yallafood.admindashboard.dto.CommandeRequestAdminDto;
+import com.yallafood.admindashboard.dto.LigneCommandeRequestAdminDto;
+import com.yallafood.admindashboard.dto.NotificationAdminDto;
+import com.yallafood.admindashboard.dto.NotificationAdminForm;
+import com.yallafood.admindashboard.dto.NotificationRequestAdminDto;
+import com.yallafood.admindashboard.dto.TrackedCommandeAdminDto;
+import com.yallafood.admindashboard.dto.PlatAdminDto;
+import com.yallafood.admindashboard.dto.MenuAdminDto;
+import com.yallafood.admindashboard.service.CommandeAdminService;
 import com.yallafood.admindashboard.service.MenuAdminService;
+import com.yallafood.admindashboard.service.NotificationAdminService;
 import com.yallafood.admindashboard.service.RestaurantAdminService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -15,31 +31,368 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.math.BigDecimal;
 
 @Controller
 public class DashboardController {
 
     private final RestaurantAdminService restaurantService;
     private final MenuAdminService menuService;
+    private final CommandeAdminService commandeService;
+    private final NotificationAdminService notificationService;
 
-    public DashboardController(RestaurantAdminService restaurantService, MenuAdminService menuService) {
+    public DashboardController(
+            RestaurantAdminService restaurantService,
+            MenuAdminService menuService,
+            CommandeAdminService commandeService,
+            NotificationAdminService notificationService) {
         this.restaurantService = restaurantService;
         this.menuService = menuService;
+        this.commandeService = commandeService;
+        this.notificationService = notificationService;
     }
 
     @GetMapping("/")
     public String dashboard(Model model) {
         populateRestaurants(model);
+        model.addAttribute("activePage", "dashboard");
         model.addAttribute("restaurantForm", new RestaurantForm());
         model.addAttribute("restaurantFormAction", "/restaurants");
         model.addAttribute("restaurateurForm", new RestaurateurForm());
         return "dashboard";
+    }
+
+    @GetMapping("/commandes")
+    public String commandes(
+            @RequestParam(required = false) Long editId,
+            @RequestParam(defaultValue = "false") boolean nouveau,
+            Model model) {
+        model.addAttribute("activePage", "commandes");
+        List<CommandeAdminDto> orders = populateOrders(model);
+        populateCommandeFormOptions(model);
+        if (editId != null) {
+            CommandeAdminDto order = orders.stream()
+                    .filter(candidate -> candidate.id().equals(editId))
+                    .findFirst()
+                    .orElse(null);
+            if (order == null) {
+                model.addAttribute("commandeErrorMessage", "La commande demandée n'existe plus.");
+            } else if (!"EN_ATTENTE".equals(order.statut())) {
+                model.addAttribute("commandeErrorMessage",
+                        "Seule une commande en attente peut être modifiée.");
+            } else {
+                model.addAttribute("editingOrder", order);
+                model.addAttribute("commandeForm", CommandeAdminForm.from(order));
+                model.addAttribute("commandeFormAction", "/commandes/" + order.id() + "/modifier");
+                model.addAttribute("commandeFormIsEdit", true);
+                model.addAttribute("showOrderForm", true);
+            }
+        } else if (nouveau) {
+            model.addAttribute("commandeForm", new CommandeAdminForm());
+            model.addAttribute("commandeFormAction", "/commandes");
+            model.addAttribute("commandeFormIsEdit", false);
+            model.addAttribute("showOrderForm", true);
+        }
+        return "commandes";
+    }
+
+    @PostMapping("/commandes")
+    public String createCommande(
+            @Valid @ModelAttribute("commandeForm") CommandeAdminForm form,
+            BindingResult bindingResult,
+            Model model,
+            RedirectAttributes redirectAttributes) {
+        if (bindingResult.hasErrors()) {
+            model.addAttribute("activePage", "commandes");
+            model.addAttribute("commandeErrorMessage", validationMessage(bindingResult));
+            populateOrders(model);
+            populateCommandeFormOptions(model);
+            model.addAttribute("commandeFormAction", "/commandes");
+            model.addAttribute("commandeFormIsEdit", false);
+            model.addAttribute("showOrderForm", true);
+            return "commandes";
+        }
+        try {
+            commandeService.create(toCommandeRequest(form));
+            redirectAttributes.addFlashAttribute(
+                    "commandeSuccessMessage", "La commande a été créée avec succès.");
+        } catch (IllegalArgumentException exception) {
+            redirectAttributes.addFlashAttribute("commandeErrorMessage", exception.getMessage());
+        } catch (RestClientResponseException exception) {
+            redirectAttributes.addFlashAttribute("commandeErrorMessage", remoteOrderErrorMessage(exception));
+        } catch (ResourceAccessException exception) {
+            redirectAttributes.addFlashAttribute("commandeErrorMessage", commandeUnavailableMessage());
+        } catch (IllegalStateException exception) {
+            redirectAttributes.addFlashAttribute("commandeErrorMessage", exception.getMessage());
+        }
+        return "redirect:/commandes";
+    }
+
+    @PostMapping("/commandes/{id}/modifier")
+    public String updateCommande(
+            @PathVariable Long id,
+            @Valid @ModelAttribute("commandeForm") CommandeAdminForm form,
+            BindingResult bindingResult,
+            Model model,
+            RedirectAttributes redirectAttributes) {
+        CommandeAdminDto current = null;
+        try {
+            current = commandeService.getOrders().stream()
+                    .filter(order -> order.id().equals(id))
+                    .findFirst()
+                    .orElse(null);
+            if (current == null) {
+                bindingResult.reject("commande.introuvable", "La commande demandée n'existe plus.");
+            } else if (!"EN_ATTENTE".equals(current.statut())) {
+                bindingResult.reject("commande.non-modifiable",
+                        "Seule une commande en attente peut être modifiée.");
+            } else if (form.getStatut() != null
+                    && !form.getStatut().equals(current.statut())
+                    && !current.nextStatuses().contains(form.getStatut())) {
+                bindingResult.rejectValue("statut", "commande.transition-invalide",
+                        "Cette transition de statut n'est pas autorisée.");
+            }
+        } catch (RestClientResponseException exception) {
+            redirectAttributes.addFlashAttribute("commandeErrorMessage", remoteOrderErrorMessage(exception));
+            return "redirect:/commandes?editId=" + id + "#commande-form";
+        } catch (ResourceAccessException exception) {
+            redirectAttributes.addFlashAttribute("commandeErrorMessage", commandeUnavailableMessage());
+            return "redirect:/commandes?editId=" + id + "#commande-form";
+        } catch (IllegalStateException exception) {
+            redirectAttributes.addFlashAttribute("commandeErrorMessage", exception.getMessage());
+            return "redirect:/commandes?editId=" + id + "#commande-form";
+        }
+
+        if (bindingResult.hasErrors()) {
+            model.addAttribute("activePage", "commandes");
+            model.addAttribute("editingOrder", current);
+            model.addAttribute("commandeForm", form);
+            model.addAttribute("commandeErrorMessage", validationMessage(bindingResult));
+            populateOrders(model);
+            populateCommandeFormOptions(model);
+            model.addAttribute("commandeFormAction", "/commandes/" + id + "/modifier");
+            model.addAttribute("commandeFormIsEdit", true);
+            model.addAttribute("showOrderForm", true);
+            return "commandes";
+        }
+
+        try {
+            commandeService.update(id, toCommandeRequest(form));
+            if (form.getStatut() != null && !form.getStatut().equals(current.statut())) {
+                commandeService.updateStatus(id, form.getStatut());
+            }
+            redirectAttributes.addFlashAttribute(
+                    "commandeSuccessMessage", "La commande #" + id + " a été modifiée.");
+        } catch (IllegalArgumentException exception) {
+            redirectAttributes.addFlashAttribute("commandeErrorMessage", exception.getMessage());
+        } catch (RestClientResponseException exception) {
+            redirectAttributes.addFlashAttribute("commandeErrorMessage", remoteOrderErrorMessage(exception));
+        } catch (ResourceAccessException exception) {
+            redirectAttributes.addFlashAttribute("commandeErrorMessage", commandeUnavailableMessage());
+        } catch (IllegalStateException exception) {
+            redirectAttributes.addFlashAttribute("commandeErrorMessage", exception.getMessage());
+        }
+        return "redirect:/commandes";
+    }
+
+    @PostMapping("/commandes/{id}/statut")
+    public String updateCommandeStatus(
+            @PathVariable Long id,
+            @org.springframework.web.bind.annotation.RequestParam String statut,
+            RedirectAttributes redirectAttributes) {
+        try {
+            commandeService.updateStatus(id, statut);
+            redirectAttributes.addFlashAttribute(
+                    "commandeSuccessMessage", "Le statut de la commande #" + id + " a été mis à jour.");
+        } catch (IllegalArgumentException exception) {
+            redirectAttributes.addFlashAttribute("commandeErrorMessage", exception.getMessage());
+        } catch (RestClientResponseException exception) {
+            redirectAttributes.addFlashAttribute("commandeErrorMessage", remoteOrderErrorMessage(exception));
+        } catch (ResourceAccessException exception) {
+            redirectAttributes.addFlashAttribute("commandeErrorMessage", commandeUnavailableMessage());
+        } catch (IllegalStateException exception) {
+            redirectAttributes.addFlashAttribute("commandeErrorMessage", exception.getMessage());
+        }
+        return "redirect:/commandes";
+    }
+
+    @PostMapping("/commandes/{id}/delete")
+    public String deleteCommande(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        try {
+            commandeService.delete(id);
+            redirectAttributes.addFlashAttribute(
+                    "commandeSuccessMessage", "La commande #" + id + " a été supprimée.");
+        } catch (RestClientResponseException exception) {
+            redirectAttributes.addFlashAttribute("commandeErrorMessage", remoteOrderErrorMessage(exception));
+        } catch (ResourceAccessException exception) {
+            redirectAttributes.addFlashAttribute("commandeErrorMessage", commandeUnavailableMessage());
+        } catch (IllegalStateException exception) {
+            redirectAttributes.addFlashAttribute("commandeErrorMessage", exception.getMessage());
+        }
+        return "redirect:/commandes";
+    }
+
+    @GetMapping("/notifications")
+    public String notifications(
+            @RequestParam(required = false) String statut,
+            @RequestParam(required = false) String search,
+            Model model) {
+        model.addAttribute("activePage", "notifications");
+        populatePendingOrderCount(model);
+        populateNotifications(model, statut, search);
+        return "notifications";
+    }
+
+    public String createNotification(
+            @Valid @ModelAttribute("notificationForm") NotificationAdminForm form,
+            BindingResult bindingResult,
+            Model model,
+            RedirectAttributes redirectAttributes) {
+        if (bindingResult.hasErrors()) {
+            model.addAttribute("activePage", "notifications");
+            model.addAttribute("notificationErrorMessage", validationMessage(bindingResult));
+            populatePendingOrderCount(model);
+            List<NotificationAdminDto> notifications = notificationService.getAll();
+            populateNotifications(model, null, null);
+            model.addAttribute("notificationForm", form);
+            model.addAttribute("notificationFormAction", "/notifications");
+            model.addAttribute("notificationFormIsEdit", false);
+            model.addAttribute("showNotificationForm", true);
+            return "notifications";
+        }
+        try {
+            notificationService.create(toNotificationRequest(form));
+            redirectAttributes.addFlashAttribute(
+                    "notificationSuccessMessage", "La notification a été créée avec succès.");
+        } catch (RestClientResponseException exception) {
+            redirectAttributes.addFlashAttribute(
+                    "notificationErrorMessage", remoteNotificationErrorMessage(exception));
+        } catch (ResourceAccessException exception) {
+            redirectAttributes.addFlashAttribute(
+                    "notificationErrorMessage", gatewayUnavailableMessage());
+        } catch (IllegalStateException exception) {
+            redirectAttributes.addFlashAttribute("notificationErrorMessage", exception.getMessage());
+        }
+        return "redirect:/notifications";
+    }
+
+    public String updateNotification(
+            @PathVariable String id,
+            @Valid @ModelAttribute("notificationForm") NotificationAdminForm form,
+            BindingResult bindingResult,
+            Model model,
+            RedirectAttributes redirectAttributes) {
+        if (bindingResult.hasErrors()) {
+            model.addAttribute("activePage", "notifications");
+            model.addAttribute("notificationErrorMessage", validationMessage(bindingResult));
+            populatePendingOrderCount(model);
+            List<NotificationAdminDto> notifications = notificationService.getAll();
+            populateNotifications(model, null, null);
+            model.addAttribute("editingNotification", notifications.stream()
+                    .filter(notification -> notification.id().equals(id))
+                    .findFirst()
+                    .orElse(null));
+            model.addAttribute("notificationForm", form);
+            model.addAttribute("notificationFormAction", "/notifications/" + id + "/update");
+            model.addAttribute("notificationFormIsEdit", true);
+            model.addAttribute("showNotificationForm", true);
+            return "notifications";
+        }
+        try {
+            notificationService.update(id, toNotificationRequest(form));
+            redirectAttributes.addFlashAttribute(
+                    "notificationSuccessMessage", "La notification a été modifiée avec succès.");
+        } catch (RestClientResponseException exception) {
+            redirectAttributes.addFlashAttribute(
+                    "notificationErrorMessage", remoteNotificationErrorMessage(exception));
+        } catch (ResourceAccessException exception) {
+            redirectAttributes.addFlashAttribute(
+                    "notificationErrorMessage", gatewayUnavailableMessage());
+        } catch (IllegalStateException exception) {
+            redirectAttributes.addFlashAttribute("notificationErrorMessage", exception.getMessage());
+        }
+        return "redirect:/notifications";
+    }
+
+    public String markNotificationRead(@PathVariable String id, RedirectAttributes redirectAttributes) {
+        try {
+            notificationService.markAsRead(id);
+            redirectAttributes.addFlashAttribute(
+                    "notificationSuccessMessage", "La notification a été marquée comme lue.");
+        } catch (RestClientResponseException exception) {
+            redirectAttributes.addFlashAttribute(
+                    "notificationErrorMessage", remoteNotificationErrorMessage(exception));
+        } catch (ResourceAccessException exception) {
+            redirectAttributes.addFlashAttribute(
+                    "notificationErrorMessage", gatewayUnavailableMessage());
+        } catch (IllegalStateException exception) {
+            redirectAttributes.addFlashAttribute("notificationErrorMessage", exception.getMessage());
+        }
+        return "redirect:/notifications";
+    }
+
+    public String markAllNotificationsRead(RedirectAttributes redirectAttributes) {
+        try {
+            int updated = notificationService.markAllAsRead();
+            redirectAttributes.addFlashAttribute(
+                    "notificationSuccessMessage", updated + " notification(s) marquée(s) comme lue(s).");
+        } catch (RestClientResponseException exception) {
+            redirectAttributes.addFlashAttribute(
+                    "notificationErrorMessage", remoteNotificationErrorMessage(exception));
+        } catch (ResourceAccessException exception) {
+            redirectAttributes.addFlashAttribute(
+                    "notificationErrorMessage", gatewayUnavailableMessage());
+        } catch (IllegalStateException exception) {
+            redirectAttributes.addFlashAttribute("notificationErrorMessage", exception.getMessage());
+        }
+        return "redirect:/notifications";
+    }
+
+    public String deleteNotification(@PathVariable String id, RedirectAttributes redirectAttributes) {
+        try {
+            notificationService.delete(id);
+            redirectAttributes.addFlashAttribute(
+                    "notificationSuccessMessage", "La notification a été supprimée.");
+        } catch (RestClientResponseException exception) {
+            redirectAttributes.addFlashAttribute(
+                    "notificationErrorMessage", remoteNotificationErrorMessage(exception));
+        } catch (ResourceAccessException exception) {
+            redirectAttributes.addFlashAttribute(
+                    "notificationErrorMessage", gatewayUnavailableMessage());
+        } catch (IllegalStateException exception) {
+            redirectAttributes.addFlashAttribute("notificationErrorMessage", exception.getMessage());
+        }
+        return "redirect:/notifications";
+    }
+
+    public String deleteAllNotifications(RedirectAttributes redirectAttributes) {
+        try {
+            int deleted = notificationService.deleteAll();
+            redirectAttributes.addFlashAttribute(
+                    "notificationSuccessMessage", deleted + " notification(s) supprimée(s).");
+        } catch (RestClientResponseException exception) {
+            redirectAttributes.addFlashAttribute(
+                    "notificationErrorMessage", remoteNotificationErrorMessage(exception));
+        } catch (ResourceAccessException exception) {
+            redirectAttributes.addFlashAttribute(
+                    "notificationErrorMessage", gatewayUnavailableMessage());
+        } catch (IllegalStateException exception) {
+            redirectAttributes.addFlashAttribute("notificationErrorMessage", exception.getMessage());
+        }
+        return "redirect:/notifications";
     }
 
     @GetMapping("/menus")
@@ -52,6 +405,7 @@ public class DashboardController {
         populateRestaurants(model);
         populateMenus(model, restaurantId, statut, search, selectedMenuId);
         model.addAttribute("menuPage", true);
+        model.addAttribute("activePage", "menus");
         return "menus";
     }
 
@@ -389,6 +743,252 @@ public class DashboardController {
             model.addAttribute("restaurateurs", List.of());
             model.addAttribute("restaurantLoadError", remoteErrorMessage(exception));
         }
+        populateOrders(model);
+    }
+
+    private List<CommandeAdminDto> populateOrders(Model model) {
+        try {
+            List<CommandeAdminDto> orders = commandeService.getOrders();
+            if (orders == null) {
+                throw new IllegalStateException("Le Commande-Service n'a pas renvoyé la liste des commandes.");
+            }
+            List<CommandeAdminDto> sortedOrders = orders.stream()
+                    .sorted(Comparator.comparing(
+                            CommandeAdminDto::dateCommande,
+                            Comparator.nullsLast(Comparator.reverseOrder())))
+                    .toList();
+            model.addAttribute("commandeServiceAvailable", true);
+            model.addAttribute("orders", sortedOrders);
+            model.addAttribute("recentOrders", sortedOrders.stream().limit(5).toList());
+            model.addAttribute("totalOrderCount", sortedOrders.size());
+            model.addAttribute("pendingOrderCount", countOrders(sortedOrders, "EN_ATTENTE"));
+            model.addAttribute("acceptedOrderCount", countOrders(sortedOrders, "ACCEPTEE"));
+            model.addAttribute("inProgressOrderCount", sortedOrders.stream()
+                    .filter(order -> Set.of("EN_PREPARATION", "PRETE", "EN_LIVRAISON").contains(order.statut()))
+                    .count());
+            model.addAttribute("deliveredOrderCount", countOrders(sortedOrders, "LIVREE"));
+            return sortedOrders;
+        } catch (RestClientResponseException exception) {
+            addEmptyOrderData(model);
+            model.addAttribute("ordersLoadError", remoteOrderErrorMessage(exception));
+        } catch (ResourceAccessException exception) {
+            addEmptyOrderData(model);
+            model.addAttribute("ordersLoadError",
+                    "Impossible de joindre le Commande-Service sur l'URL configurée.");
+        } catch (IllegalStateException exception) {
+            addEmptyOrderData(model);
+            model.addAttribute("ordersLoadError", exception.getMessage());
+        }
+        return List.of();
+    }
+
+    private void populatePendingOrderCount(Model model) {
+        try {
+            model.addAttribute("pendingOrderCount",
+                    countOrders(commandeService.getOrders(), "EN_ATTENTE"));
+        } catch (RestClientResponseException | ResourceAccessException | IllegalStateException exception) {
+            model.addAttribute("pendingOrderCount", 0);
+        }
+    }
+
+    private static long countOrders(List<CommandeAdminDto> orders, String status) {
+        return orders == null ? 0 : orders.stream().filter(order -> status.equals(order.statut())).count();
+    }
+
+    private static void addEmptyOrderData(Model model) {
+        model.addAttribute("commandeServiceAvailable", false);
+        model.addAttribute("orders", List.of());
+        model.addAttribute("recentOrders", List.of());
+        model.addAttribute("totalOrderCount", 0);
+        model.addAttribute("pendingOrderCount", 0);
+        model.addAttribute("acceptedOrderCount", 0);
+        model.addAttribute("inProgressOrderCount", 0);
+        model.addAttribute("deliveredOrderCount", 0);
+    }
+
+    private void populateNotifications(Model model, String selectedStatus, String searchTerm) {
+        try {
+            List<NotificationAdminDto> notifications = notificationService.getAll();
+            if (notifications == null) {
+                throw new IllegalStateException(
+                        "Le Notification-Service n'a pas renvoyé la liste des notifications.");
+            }
+            Map<Long, NotificationAdminDto> notificationByOrder = notifications.stream()
+                    .filter(notification -> notification.orderId() != null)
+                    .collect(Collectors.toMap(
+                            NotificationAdminDto::orderId,
+                            notification -> notification,
+                            (first, latest) -> latest));
+            List<TrackedCommandeAdminDto> trackedOrders = commandeService.getOrders().stream()
+                    .filter(order -> notificationByOrder.containsKey(order.id()))
+                    .map(order -> {
+                        NotificationAdminDto notification = notificationByOrder.get(order.id());
+                        return new TrackedCommandeAdminDto(
+                                order.id(),
+                                order.clientId(),
+                                order.restaurantId(),
+                                notification.statutCommande() == null
+                                        ? order.statut()
+                                        : notification.statutCommande(),
+                                notification.updatedAt() == null
+                                        ? notification.dateCreation()
+                                        : notification.updatedAt());
+                    })
+                    .sorted(Comparator.comparing(
+                            TrackedCommandeAdminDto::updatedAt,
+                            Comparator.nullsLast(Comparator.reverseOrder())))
+                    .toList();
+            String query = searchTerm == null ? "" : searchTerm.trim();
+            String status = selectedStatus == null ? "" : selectedStatus;
+            List<TrackedCommandeAdminDto> visibleOrders = trackedOrders.stream()
+                    .filter(order -> status.isBlank() || status.equals(order.statutCommande()))
+                    .filter(order -> query.isBlank() || String.valueOf(order.orderId()).contains(query))
+                    .toList();
+            model.addAttribute("trackedOrders", visibleOrders);
+            model.addAttribute("statusFilter", status);
+            model.addAttribute("searchTerm", query);
+            model.addAttribute("orderStatuses", List.of(
+                    "EN_ATTENTE", "ACCEPTEE", "EN_PREPARATION", "PRETE",
+                    "EN_LIVRAISON", "LIVREE", "ANNULEE"));
+            model.addAttribute("notificationServiceAvailable", true);
+            model.addAttribute("trackedOrderCount", trackedOrders.size());
+            model.addAttribute("inProgressCount", trackedOrders.stream()
+                    .filter(order -> Set.of("ACCEPTEE", "EN_PREPARATION", "PRETE", "EN_LIVRAISON")
+                            .contains(order.statutCommande()))
+                    .count());
+            model.addAttribute("deliveredCount", countTrackedOrders(trackedOrders, "LIVREE"));
+            model.addAttribute("cancelledCount", countTrackedOrders(trackedOrders, "ANNULEE"));
+        } catch (RestClientResponseException exception) {
+            addEmptyNotificationData(model);
+            model.addAttribute("notificationLoadError", remoteNotificationErrorMessage(exception));
+        } catch (ResourceAccessException exception) {
+            addEmptyNotificationData(model);
+            model.addAttribute("notificationLoadError", gatewayUnavailableMessage());
+        } catch (IllegalStateException exception) {
+            addEmptyNotificationData(model);
+            model.addAttribute("notificationLoadError", exception.getMessage());
+        }
+    }
+
+    private static long countTrackedOrders(List<TrackedCommandeAdminDto> orders, String status) {
+        return orders.stream().filter(order -> status.equals(order.statutCommande())).count();
+    }
+
+    private void populateCommandeFormOptions(Model model) {
+        model.addAttribute("orderRestaurants", List.of());
+        model.addAttribute("orderPlats", List.of());
+        model.addAttribute("orderFormOptionsAvailable", false);
+        model.addAttribute("orderFormCanSubmit", false);
+        try {
+            List<RestaurantSummary> restaurants = restaurantService.getRestaurants().stream()
+                    .filter(RestaurantSummary::disponible)
+                    .toList();
+            List<CommandePlatOptionAdminDto> products = new ArrayList<>();
+            List<MenuAdminDto> menus = menuService.getMenus(null, null, null);
+            for (MenuAdminDto menu : menus) {
+                if (!"ACTIF".equals(menu.statut()) || menu.id() == null) continue;
+                List<CategorieAdminDto> categories = menuService.getMenuDetails(menu.id()).categories();
+                if (categories == null) continue;
+                for (CategorieAdminDto category : categories) {
+                    if (category.plats() == null) continue;
+                    for (PlatAdminDto plat : category.plats()) {
+                        if (!plat.disponible() || !Double.isFinite(plat.prix()) || plat.prix() <= 0) continue;
+                        products.add(new CommandePlatOptionAdminDto(
+                                menu.restaurantId(),
+                                menu.id(),
+                                menu.nom(),
+                                plat.id(),
+                                plat.nom(),
+                                new BigDecimal(Double.toString(plat.prix()))
+                                        .setScale(3, java.math.RoundingMode.HALF_UP)));
+                    }
+                }
+            }
+            boolean commandServiceAvailable =
+                    Boolean.TRUE.equals(model.asMap().get("commandeServiceAvailable"));
+            model.addAttribute("orderRestaurants", restaurants);
+            model.addAttribute("orderPlats", products);
+            model.addAttribute("orderFormOptionsAvailable", true);
+            model.addAttribute("orderFormCanSubmit",
+                    commandServiceAvailable && !restaurants.isEmpty() && !products.isEmpty());
+            if (restaurants.isEmpty()) {
+                model.addAttribute("orderFormOptionsError", "Aucun restaurant ouvert n'est disponible.");
+            } else if (products.isEmpty()) {
+                model.addAttribute("orderFormOptionsError", "Aucun plat disponible dans les menus actifs.");
+            }
+        } catch (RestClientResponseException exception) {
+            model.addAttribute("orderFormOptionsError",
+                    "Impossible de charger les restaurants ou les plats (HTTP "
+                            + exception.getStatusCode().value() + ").");
+        } catch (ResourceAccessException exception) {
+            model.addAttribute("orderFormOptionsError",
+                    "Impossible de joindre le Restaurant-Service ou le Menu-Service.");
+        } catch (IllegalStateException exception) {
+            model.addAttribute("orderFormOptionsError", exception.getMessage());
+        }
+    }
+
+    private static void addEmptyNotificationData(Model model) {
+        model.addAttribute("notificationServiceAvailable", false);
+        model.addAttribute("trackedOrders", List.of());
+        model.addAttribute("trackedOrderCount", 0);
+        model.addAttribute("inProgressCount", 0);
+        model.addAttribute("deliveredCount", 0);
+        model.addAttribute("cancelledCount", 0);
+    }
+
+    private static CommandeRequestAdminDto toCommandeRequest(CommandeAdminForm form) {
+        BigDecimal deliveryFee = "LIVRAISON".equals(form.getMode())
+                ? new BigDecimal("3.00")
+                : BigDecimal.ZERO.setScale(2);
+        List<LigneCommandeRequestAdminDto> lines = form.getLignesCommande().stream()
+                .map(line -> new LigneCommandeRequestAdminDto(line.getPlatId(), line.getQuantite()))
+                .toList();
+        return new CommandeRequestAdminDto(
+                form.getClientId().trim(),
+                form.getRestaurantId(),
+                form.getMode(),
+                form.getAdresseLivraison() == null ? null : form.getAdresseLivraison().trim(),
+                deliveryFee,
+                lines);
+    }
+
+    private static NotificationRequestAdminDto toNotificationRequest(NotificationAdminForm form) {
+        return new NotificationRequestAdminDto(
+                form.getUserId().trim(),
+                form.getType().trim(),
+                blankToNull(form.getTitre()),
+                form.getMessage().trim(),
+                blankToNull(form.getReferenceId()));
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static String validationMessage(BindingResult bindingResult) {
+        return bindingResult.getAllErrors().stream()
+                .map(error -> error.getDefaultMessage())
+                .filter(Objects::nonNull)
+                .distinct()
+                .reduce((first, second) -> first + " " + second)
+                .orElse("Vérifiez les champs du formulaire.");
+    }
+
+    private static String remoteOrderErrorMessage(RestClientResponseException exception) {
+        if (exception.getStatusCode().value() == 401 || exception.getStatusCode().value() == 403) {
+            return "Accès refusé par le Commande-Service. Vérifiez la session et le rôle ADMIN.";
+        }
+        return "Le Commande-Service a refusé la requête (HTTP "
+                + exception.getStatusCode().value() + "). Réessayez plus tard.";
+    }
+
+    private static String remoteNotificationErrorMessage(RestClientResponseException exception) {
+        if (exception.getStatusCode().value() == 401 || exception.getStatusCode().value() == 403) {
+            return "Accès refusé par le Notification-Service. Vérifiez la session et le rôle ADMIN.";
+        }
+        return "Le Notification-Service a refusé la requête (HTTP "
+                + exception.getStatusCode().value() + "). Réessayez plus tard.";
     }
 
     private void populateMenus(Model model) {
@@ -481,6 +1081,10 @@ public class DashboardController {
 
     private static String gatewayUnavailableMessage() {
         return "Impossible de joindre l'API Gateway. Vérifiez qu'elle est démarrée sur le port configuré.";
+    }
+
+    private static String commandeUnavailableMessage() {
+        return "Impossible de joindre le Commande-Service à l'adresse configurée.";
     }
 
     private static String remoteErrorMessage(RestClientResponseException exception) {

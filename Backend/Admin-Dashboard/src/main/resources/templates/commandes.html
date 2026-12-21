@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#fff6ec">
+    <title>YallaFood | Commandes</title>
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+    <link rel="stylesheet" th:href="@{/css/commandes.css(v='20261221-2')}">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/hero.css(v='20261221-1')}">
+    <script th:src="@{/js/commandes.js(v='20261221-2')}" defer></script>
+    <script th:src="@{/js/menus-experience.js(v='20261221-1')}" defer></script>
+</head>
+<body class="admin-orders-page">
+<div class="scroll-progress" aria-hidden="true"></div>
+<div class="app-shell">
+    <aside th:replace="~{fragments/admin-sidebar :: adminSidebar}"></aside>
+    <main class="main-content">
+        <header class="topbar">
+            <div class="breadcrumb"><a th:href="@{/}">YallaFood</a><span>/</span>Commandes</div>
+            <div class="topbar-actions">
+                <a class="text-link" th:href="@{/}">Retour au tableau de bord <span>→</span></a>
+                <div class="top-avatar">AD</div>
+            </div>
+        </header>
+
+        <section class="welcome-row">
+            <div>
+                <div class="eyebrow"><span></span> SUIVI DE L'ACTIVITÉ</div>
+                <h1>Gestion des commandes <span class="wave">!</span></h1>
+                <p>Consultez les commandes et faites évoluer leur statut.</p>
+            </div>
+            <a class="date-filter" th:if="${commandeServiceAvailable and orderFormCanSubmit}"
+               th:href="@{/commandes(nouveau=true)} + '#commande-form'">
+                <span>＋</span> Nouvelle commande
+            </a>
+            <button class="date-filter" type="button" disabled
+                    th:unless="${commandeServiceAvailable and orderFormCanSubmit}">
+                <span>＋</span> Nouvelle commande
+            </button>
+        </section>
+
+        <div class="alert success-alert" role="status" th:if="${commandeSuccessMessage}"
+             th:text="${commandeSuccessMessage}"></div>
+        <div class="alert error-alert" role="alert" th:if="${commandeErrorMessage}"
+             th:text="${commandeErrorMessage}"></div>
+        <div class="alert error-alert" role="alert" th:if="${ordersLoadError}"
+             th:text="${ordersLoadError}"></div>
+
+        <div th:replace="~{fragments/hero :: hero(
+             kicker='SUIVI EN DIRECT',
+             title='Vos commandes, suivies en temps réel.',
+             stat1Value=${commandeServiceAvailable ? totalOrderCount : '—'},stat1Label='COMMANDES',stat1Key=null,
+             stat2Value=${commandeServiceAvailable ? pendingOrderCount : '—'},stat2Label='EN ATTENTE',stat2Key=null,
+             stat3Value=${commandeServiceAvailable ? inProgressOrderCount : '—'},stat3Label='EN COURS',stat3Key=null,
+             stat4Value=${commandeServiceAvailable ? deliveredOrderCount : '—'},stat4Label='LIVRÉES',stat4Key=null,
+             ringEnabled=false,ringRatio=null,
+             emoji1='🛵',emoji2='🧾',emoji3='🥡',emoji4='📦',emoji5='🍕',emoji6='⏱️')}"></div>
+
+        <details class="panel order-form-panel" id="commande-form" th:if="${showOrderForm}" open>
+            <summary class="panel-heading order-form-summary">
+                <div>
+                    <span class="form-heading-icon" aria-hidden="true">🧾</span>
+                    <h2 th:text="${commandeFormIsEdit and editingOrder != null ? 'Modifier la commande #' + editingOrder.id : (commandeFormIsEdit ? 'Modifier la commande' : 'Ajouter une commande')}">
+                        Nouvelle commande
+                    </h2>
+                    <p th:text="${commandeFormIsEdit ? 'Modifiez les informations de la commande en attente.' : 'Saisissez les informations et ajoutez un ou plusieurs plats.'}">
+                        Saisissez les informations de la commande.
+                    </p>
+                </div>
+                <a class="text-link" th:href="@{/commandes}">Annuler</a>
+            </summary>
+            <div class="order-form-content">
+                <div class="alert error-alert" role="alert" th:if="${orderFormOptionsError}"
+                     th:text="${orderFormOptionsError}"></div>
+                <form th:object="${commandeForm}" th:action="${commandeFormAction}"
+                      method="post" data-order-form
+                      th:attr="data-order-services-ready=${orderFormCanSubmit}">
+                    <div class="order-form-grid">
+                        <label class="form-field">
+                            <span>Identifiant du client</span>
+                            <input type="text" th:field="*{clientId}" maxlength="100"
+                                   placeholder="Identifiant Keycloak du client" required>
+                        </label>
+                        <label class="form-field">
+                            <span>Restaurant</span>
+                            <select th:field="*{restaurantId}" data-order-restaurant required>
+                                <option value="">Choisir un restaurant ouvert</option>
+                                <option th:each="restaurant : ${orderRestaurants}"
+                                        th:value="${restaurant.id}" th:text="${restaurant.nom + ' — #' + restaurant.id}">
+                                    Restaurant
+                                </option>
+                            </select>
+                        </label>
+                        <label class="form-field">
+                            <span>Mode de commande</span>
+                            <select th:field="*{mode}" data-order-mode required>
+                                <option value="LIVRAISON">Livraison</option>
+                                <option value="A_EMPORTER">À emporter</option>
+                            </select>
+                        </label>
+                        <label class="form-field" data-delivery-address-field>
+                            <span>Adresse de livraison</span>
+                            <input type="text" th:field="*{adresseLivraison}" maxlength="500"
+                                   placeholder="Adresse complète" data-delivery-address required>
+                        </label>
+                    </div>
+                    <div class="order-status-form" th:if="${editingOrder != null}">
+                        <label class="form-field">
+                            <span>Statut</span>
+                            <select name="statut">
+                                <option th:value="${editingOrder.statut}" selected
+                                        th:text="${editingOrder.statutLabel()}">En attente</option>
+                                <option th:each="nextStatus : ${editingOrder.nextStatuses()}"
+                                        th:value="${nextStatus}"
+                                        th:text="${editingOrder.statusLabel(nextStatus)}">Statut</option>
+                            </select>
+                        </label>
+                    </div>
+
+                    <div class="order-lines-heading">
+                        <div><h3>Plats commandés</h3><p>Les prix sont chargés depuis les menus disponibles.</p></div>
+                        <button class="action-button edit-action" type="button" data-add-order-line
+                                th:disabled="${!orderFormCanSubmit}">Ajouter un plat</button>
+                    </div>
+                    <div class="order-line-editor" data-order-line-list>
+                        <div class="order-line-editor-row" th:each="line, lineStat : *{lignesCommande}"
+                             data-order-line>
+                            <label class="form-field">
+                                <span>Plat / menu</span>
+                                <select th:field="*{lignesCommande[__${lineStat.index}__].platId}"
+                                        data-order-product required>
+                                    <option value="">Choisir un plat</option>
+                                    <option th:each="product : ${orderPlats}"
+                                            th:value="${product.platId}"
+                                            th:attr="data-restaurant=${product.restaurantId},data-price=${product.prix}"
+                                            th:text="${product.label() + ' — ' + product.prixLabel()}"
+                                            th:selected="${product.platId == line.platId}">
+                                        Plat
+                                    </option>
+                                </select>
+                            </label>
+                            <label class="form-field">
+                                <span>Quantité</span>
+                                <input type="number" min="1" max="99"
+                                       th:field="*{lignesCommande[__${lineStat.index}__].quantite}"
+                                       data-order-quantity required>
+                            </label>
+                            <button class="action-button delete-action" type="button" data-remove-order-line
+                                    aria-label="Retirer ce plat">Retirer</button>
+                        </div>
+                    </div>
+                    <template id="order-line-template">
+                        <div class="order-line-editor-row" data-order-line>
+                            <label class="form-field">
+                                <span>Plat / menu</span>
+                                <select name="lignesCommande[__INDEX__].platId" data-order-product required>
+                                    <option value="">Choisir un plat</option>
+                                    <option th:each="product : ${orderPlats}"
+                                            th:value="${product.platId}"
+                                            th:attr="data-restaurant=${product.restaurantId},data-price=${product.prix}"
+                                            th:text="${product.label() + ' — ' + product.prixLabel()}">
+                                        Plat
+                                    </option>
+                                </select>
+                            </label>
+                            <label class="form-field">
+                                <span>Quantité</span>
+                                <input type="number" name="lignesCommande[__INDEX__].quantite"
+                                       min="1" max="99" value="1" data-order-quantity required>
+                            </label>
+                            <button class="action-button delete-action" type="button" data-remove-order-line
+                                    aria-label="Retirer ce plat">Retirer</button>
+                        </div>
+                    </template>
+                    <div class="order-total-preview">
+                        <span>Total estimé <small>(confirmé par le service Commande)</small></span>
+                        <strong data-order-total>0,000 TND</strong>
+                    </div>
+                    <p class="form-hint" th:if="${!commandeFormIsEdit}">
+                        Le statut initial « En attente » est attribué par le Commande-Service.
+                    </p>
+                    <button class="primary-button" type="submit"
+                            th:disabled="${!orderFormCanSubmit}"
+                            th:text="${commandeFormIsEdit ? 'Enregistrer les modifications' : 'Créer la commande'}">
+                        Créer la commande
+                    </button>
+                    <p class="form-hint" data-order-form-hint
+                       th:hidden="${orderFormCanSubmit}"
+                       th:text="${orderFormCanSubmit ? 'Renseignez le client, le restaurant, l’adresse et au moins un plat.' : 'Les services Commande, Restaurant et Menu doivent être disponibles avec des plats actifs.'}">
+                        Renseignez les champs obligatoires avant de créer la commande.
+                    </p>
+                </form>
+            </div>
+        </details>
+
+        <section class="panel order-list-panel" aria-labelledby="orders-title">
+            <div class="panel-heading orders-heading">
+                <div>
+                    <h2 id="orders-title">Toutes les commandes</h2>
+                    <p>Les statuts suivent les transitions autorisées par le Commande-Service.</p>
+                </div>
+                <span class="restaurant-total" th:text="${pendingOrderCount} + ' en attente'">0 en attente</span>
+            </div>
+
+            <div class="order-filters">
+                <label class="form-field">
+                    <span>Rechercher par numéro ou identifiant client</span>
+                    <input type="search" data-order-search placeholder="N° de commande ou client…">
+                </label>
+                <label class="form-field">
+                    <span>Filtrer par statut</span>
+                    <select data-order-status>
+                        <option value="">Tous les statuts</option>
+                        <option value="EN_ATTENTE">En attente</option>
+                        <option value="ACCEPTEE">Acceptée</option>
+                        <option value="EN_PREPARATION">En préparation</option>
+                        <option value="PRETE">Prête</option>
+                        <option value="EN_LIVRAISON">En livraison</option>
+                        <option value="LIVREE">Livrée</option>
+                        <option value="ANNULEE">Annulée</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="table-wrap order-table-wrap" th:if="${!orders.isEmpty()}">
+                <table class="orders-table">
+                    <thead>
+                    <tr>
+                        <th>N° COMMANDE</th><th>CLIENT</th><th>RESTAURANT</th>
+                        <th>DATE</th><th>MONTANT</th><th>STATUT</th><th>ACTIONS</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="order : ${orders}"
+                        data-order-row
+                        th:attr="data-status=${order.statut},data-search=${order.id + ' ' + order.clientId}">
+                        <td class="order-id" th:text="'#' + ${order.id}">#1</td>
+                        <td th:text="${order.clientId != null ? 'Client #' + order.clientId : 'Client inconnu'}">Client</td>
+                        <td th:text="${order.restaurantId != null ? 'Restaurant #' + order.restaurantId : 'Restaurant inconnu'}">Restaurant</td>
+                        <td th:text="${order.dateLabel()}">Date</td>
+                        <td class="amount" th:text="${order.totalLabel()}">0,000 TND</td>
+                        <td>
+                            <span class="order-status" th:classappend="${order.statutClass()}"
+                                  th:text="${order.statutLabel()}">En attente</span>
+                        </td>
+                        <td>
+                            <div class="order-actions">
+                                <details class="order-details">
+                                    <summary>Détails</summary>
+                                    <div class="order-detail-content">
+                                        <p><strong>Adresse :</strong>
+                                            <span th:text="${order.adresseLivraison != null ? order.adresseLivraison : 'Non renseignée'}">Adresse</span>
+                                        </p>
+                                        <p><strong>Mode :</strong> <span th:text="${order.mode}">LIVRAISON</span></p>
+                                        <p><strong>Total :</strong> <span th:text="${order.totalLabel()}">0,000 TND</span></p>
+                                        <div class="order-lines" th:if="${!order.lignesCommande.isEmpty()}">
+                                            <div class="order-line" th:each="line : ${order.lignesCommande}">
+                                                <span th:text="${'Plat #' + line.platId + ' × ' + line.quantite}">Plat × 1</span>
+                                                <span th:text="${line.sousTotalLabel()}">0,000 TND</span>
+                                            </div>
+                                        </div>
+                                        <p class="order-detail-empty" th:if="${order.lignesCommande.isEmpty()}">
+                                            Aucun article détaillé dans cette commande.
+                                        </p>
+                                    </div>
+                                </details>
+                                <form class="status-form" th:if="${!order.nextStatuses().isEmpty()}"
+                                      th:action="@{/commandes/{id}/statut(id=${order.id})}" method="post">
+                                    <label class="visually-hidden" th:for="${'status-' + order.id}">Nouveau statut</label>
+                                    <select name="statut" th:id="${'status-' + order.id}" required
+                                            th:disabled="${!commandeServiceAvailable}">
+                                        <option value="" selected disabled>Changer le statut</option>
+                                        <option th:each="nextStatus : ${order.nextStatuses()}"
+                                                th:value="${nextStatus}"
+                                                th:text="${order.statusLabel(nextStatus)}">Statut</option>
+                                    </select>
+                                    <button class="action-button edit-action" type="submit"
+                                            th:disabled="${!commandeServiceAvailable}">Appliquer</button>
+                                </form>
+                                <a class="action-button edit-action"
+                                   th:if="${order.statut == 'EN_ATTENTE' and commandeServiceAvailable and orderFormCanSubmit}"
+                                   th:href="@{/commandes(editId=${order.id})}">Modifier</a>
+                                <button class="action-button edit-action" type="button"
+                                        th:if="${order.statut != 'EN_ATTENTE' or !orderFormCanSubmit}"
+                                        th:disabled="true">Modifier</button>
+                                <form th:if="${order.statut == 'EN_ATTENTE'}"
+                                      th:action="@{/commandes/{id}/delete(id=${order.id})}" method="post"
+                                      data-order-delete-form th:attr="data-order-id=${order.id}">
+                                    <button class="action-button delete-action" type="submit"
+                                            data-order-delete-trigger
+                                            th:disabled="${!commandeServiceAvailable}">Supprimer</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr class="filtered-empty-row" data-order-filter-empty hidden>
+                        <td class="empty-state" colspan="7">Aucune commande ne correspond à ces filtres.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="empty-orders-state" th:if="${orders.isEmpty() and ordersLoadError == null}">
+                <span aria-hidden="true">🧾</span>
+                <strong>Aucune commande pour le moment.</strong>
+                <p>Les nouvelles commandes apparaîtront ici dès leur réception.</p>
+            </div>
+        </section>
+
+        <footer class="page-footer">
+            <span>© 2026 YallaFood</span>
+            <span>La plateforme tunisienne qui rassemble les bonnes saveurs.</span>
+        </footer>
+    </main>
+</div>
+<div class="order-delete-modal" data-order-delete-modal hidden aria-hidden="true">
+    <section class="order-delete-dialog" role="dialog" aria-modal="true"
+             aria-labelledby="order-delete-title" aria-describedby="order-delete-message"
+             tabindex="-1">
+        <div class="order-delete-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false">
+                <path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/>
+            </svg>
+        </div>
+        <h2 id="order-delete-title">Supprimer la commande ?</h2>
+        <p id="order-delete-message">
+            Êtes-vous sûr de vouloir supprimer cette commande ? Cette action est irréversible.
+        </p>
+        <div class="order-delete-actions">
+            <button type="button" class="order-delete-cancel" data-order-delete-cancel>Annuler</button>
+            <button type="button" class="order-delete-confirm" data-order-delete-confirm>Oui, supprimer</button>
+        </div>
+    </section>
+</div>
+</body>
+</html>

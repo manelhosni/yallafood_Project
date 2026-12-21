@@ -7,11 +7,19 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in Backend/.env}
       KC_HTTP_PORT: 8080
       KC_HOSTNAME: http://localhost:8089
+      KC_HEALTH_ENABLED: "true"
     ports:
       - "8089:8080"
     volumes:
       - ./keycloak/yallafood-realm.json:/opt/keycloak/data/import/yallafood-realm.json:ro
+      - ./keycloak/healthcheck.sh:/opt/keycloak/healthcheck.sh:ro
       - keycloak-data:/opt/keycloak/data
+    healthcheck:
+      test: ["CMD", "bash", "/opt/keycloak/healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 90s
 
 volumes:
   keycloak-data:

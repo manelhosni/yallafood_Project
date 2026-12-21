@@ -10,40 +10,7 @@
 </head>
 <body>
 <div class="app-shell">
-    <aside class="sidebar">
-        <a class="brand" href="/" aria-label="YallaFood administration">
-            <img class="brand-logo" th:src="@{/img/logo.png}" alt="YallaFood">
-            <span class="brand-mark">YF</span>
-            <small class="brand-caption">ESPACE ADMIN</small>
-        </a>
-
-        <div class="nav-label">MENU PRINCIPAL</div>
-        <nav class="navigation" aria-label="Navigation principale">
-            <a class="nav-item active" href="#overview"><span class="nav-icon">01</span>Vue d'ensemble</a>
-            <a class="nav-item" href="#restaurants"><span class="nav-icon">02</span>Restaurants</a>
-            <a class="nav-item" href="/menus"><span class="nav-icon">03</span>Menus & plats</a>
-            <a class="nav-item" href="#orders"><span class="nav-icon">04</span>Commandes<span class="nav-count">8</span></a>
-            <a class="nav-item" href="#deliveries"><span class="nav-icon">05</span>Livraisons</a>
-            <a class="nav-item" href="#notifications"><span class="nav-icon">06</span>Notifications</a>
-        </nav>
-
-        <div class="nav-label services-label">PLATEFORME</div>
-        <a class="nav-item" href="#services"><span class="nav-icon">07</span>Microservices</a>
-
-        <div class="sidebar-bottom">
-            <div class="help-card">
-                <span class="help-icon">?</span>
-                <strong>Besoin d'aide ?</strong>
-                <p>Consultez le centre d'assistance YallaFood.</p>
-                <a href="#help">Centre d'aide <span aria-hidden="true">→</span></a>
-            </div>
-            <div class="admin-profile">
-                <div class="avatar">AD</div>
-                <div><strong>Admin YallaFood</strong><small>Administrateur</small></div>
-                <span class="profile-more">···</span>
-            </div>
-        </div>
-    </aside>
+    <aside th:replace="~{fragments/admin-sidebar :: adminSidebar}"></aside>
 
     <main class="main-content" id="overview">
         <header class="topbar">
@@ -53,7 +20,7 @@
                     <span>↗</span> Voir le site
                 </a>
                 <span class="today">Mardi 15 décembre 2026</span>
-                <button class="icon-button" type="button" aria-label="Notifications">♧<i></i></button>
+                <a class="icon-button" th:href="@{/notifications}" aria-label="Notifications">♧<i></i></a>
                 <div class="top-avatar">AD</div>
             </div>
         </header>
@@ -598,8 +565,10 @@
             </article>
             <article class="stat-card">
                 <div class="stat-heading"><span>Commandes</span><span class="stat-icon peach">↗</span></div>
-                <div class="stat-value"><span class="counter-value" data-count-up="1284">1 284</span></div>
-                <div class="stat-foot"><span class="trend up">↗ 8,2 %</span><span>vs. mois dernier</span></div>
+                <div class="stat-value"><span class="counter-value"
+                                             th:attr="data-count-up=${totalOrderCount}"
+                                             th:text="${totalOrderCount}">0</span></div>
+                <div class="stat-foot"><span class="neutral">Données en direct</span><span>toutes périodes</span></div>
                 <div class="mini-bars peach-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
             </article>
             <article class="stat-card">
@@ -669,7 +638,7 @@
                     <div class="service-row"><span class="service-symbol restaurant">RE</span><span class="service-name"><strong>Restaurant</strong><small>Port 8082</small></span><span class="status-pill online">En ligne</span></div>
                     <div class="service-row"><span class="service-symbol menu">ME</span><span class="service-name"><strong>Menu</strong><small>Port 8085</small></span><span class="status-pill online">En ligne</span></div>
                     <div class="service-row" id="deliveries"><span class="service-symbol delivery">LI</span><span class="service-name"><strong>Livraison</strong><small>Port 8084</small></span><span class="status-pill online">En ligne</span></div>
-                    <div class="service-row" id="notifications"><span class="service-symbol notification">NO</span><span class="service-name"><strong>Notification</strong><small>Port 8086</small></span><span class="status-pill online">En ligne</span></div>
+                    <div class="service-row"><span class="service-symbol notification">NO</span><span class="service-name"><strong>Notification</strong><small>Port 8086</small></span><span class="status-pill online">En ligne</span></div>
                 </div>
                 <div class="service-note">Statuts d'exemple uniquement — supervision en temps réel à venir.</div>
             </article>
@@ -678,16 +647,25 @@
         <section class="panel orders-panel" id="orders">
             <div class="panel-heading orders-heading">
                 <div><h2>Commandes récentes</h2><p>Suivez les dernières commandes de la plateforme</p></div>
-                <a class="text-link" href="#orders">Toutes les commandes <span>→</span></a>
+                <a class="text-link" th:href="@{/commandes}">Toutes les commandes <span>→</span></a>
             </div>
+            <div class="alert error-alert" role="alert" th:if="${ordersLoadError}" th:text="${ordersLoadError}"></div>
             <div class="table-wrap">
                 <table>
                     <thead><tr><th>COMMANDE</th><th>CLIENT</th><th>RESTAURANT</th><th>DATE</th><th>MONTANT</th><th>STATUT</th></tr></thead>
                     <tbody>
-                    <tr><td class="order-id">#YF-2841</td><td><span class="customer-avatar ca1">SK</span>Sara K.</td><td>Chez Yalla</td><td>15 déc. 2026, 14:32</td><td class="amount">42,500 TND</td><td><span class="order-status preparing"><i></i>En préparation</span></td></tr>
-                    <tr><td class="order-id">#YF-2840</td><td><span class="customer-avatar ca2">MB</span>Mehdi B.</td><td>Pizza Roma</td><td>15 déc. 2026, 14:18</td><td class="amount">28,000 TND</td><td><span class="order-status delivered"><i></i>Livrée</span></td></tr>
-                    <tr><td class="order-id">#YF-2839</td><td><span class="customer-avatar ca3">AL</span>Amira L.</td><td>Sushi Master</td><td>15 déc. 2026, 13:56</td><td class="amount">65,000 TND</td><td><span class="order-status delivery"><i></i>En livraison</span></td></tr>
-                    <tr><td class="order-id">#YF-2838</td><td><span class="customer-avatar ca4">YT</span>Youssef T.</td><td>Chez Yalla</td><td>15 déc. 2026, 13:41</td><td class="amount">36,500 TND</td><td><span class="order-status delivered"><i></i>Livrée</span></td></tr>
+                    <tr th:each="order : ${recentOrders}">
+                        <td class="order-id" th:text="'#' + ${order.id}">#1</td>
+                        <td th:text="${order.clientId != null ? 'Client #' + order.clientId : 'Client inconnu'}">Client</td>
+                        <td th:text="${order.restaurantId != null ? 'Restaurant #' + order.restaurantId : 'Restaurant inconnu'}">Restaurant</td>
+                        <td th:text="${order.dateLabel()}">Date</td>
+                        <td class="amount" th:text="${order.totalLabel()}">0,000 TND</td>
+                        <td><span class="order-status" th:classappend="${order.statutClass()}"
+                                  th:text="${order.statutLabel()}">En attente</span></td>
+                    </tr>
+                    <tr th:if="${orders.isEmpty() and ordersLoadError == null}">
+                        <td class="empty-state" colspan="6">Aucune commande pour le moment.</td>
+                    </tr>
                     </tbody>
                 </table>
             </div>

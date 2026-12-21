@@ -114,12 +114,12 @@ export class DataService {
   ];
 
   readonly homeCategories: HomeCategory[] = [
-    { filter: 'all', name: 'All Items', countLabel: '99 items', image: 'img/category/1.jpg', delay: 0 },
-    { filter: 'burgers', name: 'Burgers', countLabel: '24 items', image: 'img/category/2.jpg', delay: 70 },
-    { filter: 'pizza', name: 'Pizza', countLabel: '18 items', image: 'img/category/3.jpg', delay: 140 },
-    { filter: 'chicken', name: 'Fried Chicken', countLabel: '15 items', image: 'img/category/4.jpg', delay: 210 },
-    { filter: 'wraps', name: 'Wraps', countLabel: '12 items', image: 'img/category/5.jpg', delay: 280 },
-    { filter: 'desserts', name: 'Desserts', countLabel: '20 items', image: 'img/category/6.jpg', delay: 350 },
+    { filter: 'all', name: 'Tout', countLabel: '0 plat', image: 'img/category/1.jpg', delay: 0 },
+    { filter: 'burgers', name: 'Burgers', countLabel: '0 plat', image: 'img/category/2.jpg', delay: 70 },
+    { filter: 'pizza', name: 'Pizza', countLabel: '0 plat', image: 'img/category/3.jpg', delay: 140 },
+    { filter: 'chicken', name: 'Poulet', countLabel: '0 plat', image: 'img/category/4.jpg', delay: 210 },
+    { filter: 'wraps', name: 'Wraps', countLabel: '0 plat', image: 'img/category/5.jpg', delay: 280 },
+    { filter: 'desserts', name: 'Desserts', countLabel: '0 plat', image: 'img/category/6.jpg', delay: 350 },
   ];
 
   readonly homeMenuItems: HomeMenuItem[] = [

@@ -9,45 +9,13 @@
     <link rel="stylesheet" th:href="@{/css/menus-experience.css}">
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" th:href="@{/css/menus-v2.css(v=20261220-6)}">
-    <script th:src="@{/js/menus-experience.js(v=20261220-6)}" defer></script>
+    <link rel="stylesheet" th:href="@{/css/hero.css(v='20261221-1')}">
+    <script th:src="@{/js/menus-experience.js(v='20261221-1')}" defer></script>
 </head>
 <body class="menus-page">
 <div class="scroll-progress" aria-hidden="true"></div>
 <div class="app-shell">
-    <aside class="sidebar">
-        <a class="brand" href="/" aria-label="YallaFood administration">
-            <img class="brand-logo" th:src="@{/img/logo.png}" alt="YallaFood">
-            <span class="brand-mark">YF</span>
-            <small class="brand-caption">ESPACE ADMIN</small>
-        </a>
-
-        <div class="nav-label">MENU PRINCIPAL</div>
-        <nav class="navigation" aria-label="Navigation principale">
-            <a class="nav-item" href="/#overview"><span class="nav-icon">01</span>Vue d'ensemble</a>
-            <a class="nav-item" href="/#restaurants"><span class="nav-icon">02</span>Restaurants</a>
-            <a class="nav-item active" href="/menus" aria-current="page"><span class="nav-icon">03</span>Menus & plats</a>
-            <a class="nav-item" href="/#orders"><span class="nav-icon">04</span>Commandes<span class="nav-count">8</span></a>
-            <a class="nav-item" href="/#deliveries"><span class="nav-icon">05</span>Livraisons</a>
-            <a class="nav-item" href="/#notifications"><span class="nav-icon">06</span>Notifications</a>
-        </nav>
-
-        <div class="nav-label services-label">PLATEFORME</div>
-        <a class="nav-item" href="/#services"><span class="nav-icon">07</span>Microservices</a>
-
-        <div class="sidebar-bottom">
-            <div class="help-card">
-                <span class="help-icon">?</span>
-                <strong>Besoin d'aide ?</strong>
-                <p>Consultez le centre d'assistance YallaFood.</p>
-                <a href="/#help">Centre d'aide <span aria-hidden="true">→</span></a>
-            </div>
-            <div class="admin-profile">
-                <div class="avatar">AD</div>
-                <div><strong>Admin YallaFood</strong><small>Administrateur</small></div>
-                <span class="profile-more">···</span>
-            </div>
-        </div>
-    </aside>
+    <aside th:replace="~{fragments/admin-sidebar :: adminSidebar}"></aside>
 
     <main class="main-content">
         <header class="topbar">
@@ -67,28 +35,16 @@
             <a class="date-filter" href="#menus"><span>＋</span> Gérer le catalogue</a>
         </section>
 
-        <section class="menu-hero" aria-label="Aperçu du catalogue">
-            <div class="hero-glow" aria-hidden="true"></div>
-            <div class="hero-floaters" aria-hidden="true">
-                <span style="--x:41%;--y:16%;--d:0s;--s:2rem" data-depth="26">🥘</span>
-                <span style="--x:48%;--y:58%;--d:-2s;--s:1.5rem" data-depth="14">🌶️</span>
-                <span style="--x:54%;--y:14%;--d:-4s;--s:1.7rem" data-depth="20">🍋</span>
-                <span style="--x:58%;--y:60%;--d:-1s;--s:2rem" data-depth="32">🥙</span>
-            </div>
-            <div class="hero-copy">
-                <span class="hero-tag">LE CATALOGUE EN DIRECT</span>
-                <strong>Votre carte, vivante et appétissante.</strong>
-            </div>
-            <ul class="hero-stats">
-                <li><b data-stat="menus">0</b><span>menus</span></li>
-                <li><b data-stat="categories">0</b><span>catégories</span></li>
-                <li><b data-stat="plats">0</b><span>plats</span></li>
-                <li class="hero-ring" data-stat-ring>
-                    <svg viewBox="0 0 36 36" aria-hidden="true"><circle class="ring-bg" cx="18" cy="18" r="15.5"/><circle class="ring-fg" cx="18" cy="18" r="15.5"/></svg>
-                    <b data-stat="dispo">0</b><span>% dispo</span>
-                </li>
-            </ul>
-        </section>
+        <div th:replace="~{fragments/hero :: hero(
+             kicker='LE CATALOGUE EN DIRECT',
+             title='Votre carte, vivante et appétissante.',
+             stat1Value=0,stat1Label='menus',stat1Key='menus',
+             stat2Value=0,stat2Label='catégories',stat2Key='categories',
+             stat3Value=0,stat3Label='plats',stat3Key='plats',
+             stat4Value=0,stat4Label='% dispo',stat4Key='dispo',
+             ringEnabled=true,ringRatio=null,
+             emoji1='🥘',emoji2='🌶️',emoji3='🍋',emoji4='🥙',
+             emoji5=null,emoji6=null)}"></div>
 
         <div th:replace="~{dashboard :: menuManagement}"></div>
 

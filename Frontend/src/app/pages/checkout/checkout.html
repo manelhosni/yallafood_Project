@@ -6,18 +6,41 @@
 </section>
 <section class="py-5">
   <div class="container">
-    @if (!cart.cart()?.items?.length && !submittedOrderId()) {
+    @if (createdOrder(); as order) {
+      <div class="yf-card text-center" role="status">
+        <i class="fas fa-circle-check text-success fa-2x mb-3"></i>
+        <h2 class="h4">Commande #{{ order.id }} confirmée</h2>
+        <p>Montant total : <b>{{ order.montantTotal.toFixed(2) }} DT</b></p>
+        <a class="btn-red mt-2" [routerLink]="['/tracking', order.id]">Suivre ma commande</a>
+      </div>
+    } @else if (!cart.cart()?.items?.length) {
       <div id="empty" class="yf-card text-center">
         <h4>Votre panier est vide 🛵</h4>
         <a class="btn-red mt-3" routerLink="/restaurants">Voir les restaurants</a>
       </div>
     } @else {
+      @if (errorMessage()) {
+        <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
+      }
+      @if (!cartIsOrderable()) {
+        <div class="alert alert-warning" role="status">
+          Les articles promotionnels de l’accueil ne sont pas reliés aux identifiants des plats du
+          backend. Pour passer commande, choisissez les plats depuis le menu d’un restaurant.
+          <a routerLink="/restaurants">Voir les restaurants</a>
+        </div>
+      }
+      @if (catalogLoading()) {
+        <p class="text-muted" role="status">Vérification du restaurant, du menu et des prix…</p>
+      }
       <form id="form" class="row g-4" (ngSubmit)="onSubmit()">
         <div class="col-lg-7">
           <div class="yf-card">
             <h4 class="mb-3">
               <i class="fas fa-location-dot text-danger"></i> Informations de livraison
             </h4>
+            <p class="small text-muted">
+              Le client est identifié par votre session Keycloak; le service de commandes ne stocke pas encore le nom ni le téléphone.
+            </p>
             <div class="row">
               <div class="col-md-6">
                 <div class="fi">
@@ -55,6 +78,9 @@
               <label for="c-x">Instructions pour le livreur</label>
             </div>
             <h5 class="mt-2 mb-3">Mode de paiement</h5>
+            <p class="small text-muted">
+              Le service de commandes ne stocke pas encore le mode de paiement; ce choix ne sera pas envoyé.
+            </p>
             <div class="row g-2">
               @for (m of paymentMethods; track m.label) {
                 <div class="col-4">
@@ -103,9 +129,14 @@
               <b>Total</b>
               <b class="text-danger" id="tt">{{ (cart.subtotal() + 3).toFixed(1) }} DT</b>
             </div>
-            <button type="submit" class="btn-red w-100 justify-content-center" [disabled]="!!submittedOrderId()">
-              @if (submittedOrderId()) {
-                Commande {{ submittedOrderId() }} envoyée ✔
+            <p class="small text-muted">Les prix des plats sont revérifiés auprès du menu avant validation.</p>
+            <button
+              type="submit"
+              class="btn-red w-100 justify-content-center"
+              [disabled]="!canSubmit()"
+            >
+              @if (isSubmitting()) {
+                <i class="fas fa-spinner fa-spin"></i> Envoi en cours…
               } @else {
                 Confirmer la commande <i class="fas fa-check"></i>
               }

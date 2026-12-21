@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#fff6ec">
+    <title>YallaFood | Suivi des commandes</title>
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+    <link rel="stylesheet" th:href="@{/css/notifications.css}">
+    <link rel="stylesheet" th:href="@{/css/hero.css(v='20261221-2')}">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script th:src="@{/js/menus-experience.js(v='20261221-2')}" defer></script>
+</head>
+<body class="admin-notifications-page">
+<div class="scroll-progress" aria-hidden="true"></div>
+<div class="app-shell">
+    <aside th:replace="~{fragments/admin-sidebar :: adminSidebar}"></aside>
+    <main class="main-content">
+        <header class="topbar">
+            <div class="breadcrumb"><a th:href="@{/}">YallaFood</a><span>/</span>Suivi des commandes</div>
+            <div class="topbar-actions">
+                <a class="text-link" th:href="@{/}">Retour au tableau de bord <span>→</span></a>
+                <div class="top-avatar">AD</div>
+            </div>
+        </header>
+
+        <section class="welcome-row">
+            <div>
+                <div class="eyebrow"><span></span> SUIVI AUTOMATIQUE</div>
+                <h1>Notifications <span class="wave">!</span></h1>
+                <p>Consultez l’état des commandes suivies par la plateforme.</p>
+            </div>
+        </section>
+
+        <div class="alert error-alert" role="alert" th:if="${notificationLoadError}"
+             th:text="${notificationLoadError}"></div>
+
+        <div th:replace="~{fragments/hero :: hero(
+             kicker='SUIVI AUTOMATIQUE DES COMMANDES',
+             title='Chaque commande, suivie au fil du parcours.',
+             stat1Value=${notificationServiceAvailable ? trackedOrderCount : '—'},stat1Label='SUIVIES',stat1Key=null,
+             stat2Value=${notificationServiceAvailable ? inProgressCount : '—'},stat2Label='EN COURS',stat2Key=null,
+             stat3Value=${notificationServiceAvailable ? deliveredCount : '—'},stat3Label='LIVRÉES',stat3Key=null,
+             stat4Value=${notificationServiceAvailable ? cancelledCount : '—'},stat4Label='ANNULÉES',stat4Key=null,
+             ringEnabled=false,ringRatio=null,
+             emoji1='🔔',emoji2='📨',emoji3='✅',emoji4='⚡',emoji5='📦',emoji6='🛵')}"></div>
+
+        <section class="panel notification-panel" aria-labelledby="notifications-title">
+            <div class="panel-heading notification-heading">
+                <div>
+                    <h2 id="notifications-title">Commandes suivies</h2>
+                    <p>Une ligne par commande. Les notifications sont créées automatiquement par les changements d’état.</p>
+                </div>
+                <span class="restaurant-total" th:text="${trackedOrderCount} + ' commande(s)'">0 commande(s)</span>
+            </div>
+
+            <form class="notification-toolbar" th:action="@{/notifications}" method="get">
+                <label class="form-field notification-search">
+                    <span>Rechercher par n° de commande</span>
+                    <input type="search" name="search" th:value="${searchTerm}"
+                           placeholder="N° de commande…">
+                </label>
+                <label class="form-field notification-status-filter">
+                    <span>État</span>
+                    <select name="statut">
+                        <option value="">Tous les états</option>
+                        <option th:each="state : ${orderStatuses}" th:value="${state}"
+                                th:selected="${state == statusFilter}" th:text="${state}">État</option>
+                    </select>
+                </label>
+                <button class="primary-button" type="submit">Filtrer</button>
+                <a class="text-link" th:href="@{/notifications}">Effacer</a>
+            </form>
+
+            <div class="notification-table-wrap">
+                <table class="notification-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">N° commande</th>
+                        <th scope="col">Client</th>
+                        <th scope="col">Restaurant</th>
+                        <th scope="col">État actuel</th>
+                        <th scope="col">Dernière mise à jour</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="order : ${trackedOrders}">
+                        <td data-label="Commande" th:text="${'#' + order.orderId}">#1</td>
+                        <td data-label="Client" th:text="${order.clientId}">client-id</td>
+                        <td data-label="Restaurant" th:text="${'Restaurant #' + order.restaurantId}">Restaurant</td>
+                        <td data-label="État">
+                            <span class="order-status-badge" th:classappend="${order.statutClass()}"
+                                  th:text="${order.statutLabel()}">En attente</span>
+                        </td>
+                        <td data-label="Dernière mise à jour" th:text="${order.updatedAtLabel()}">Date</td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(trackedOrders)}">
+                        <td class="notification-empty-row" colspan="5"
+                            th:text="${notificationServiceAvailable ? 'Aucune commande ne correspond aux filtres.' : 'Le suivi des commandes est indisponible.'}">
+                            Aucune commande suivie.
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <footer class="page-footer">
+            <span>© 2026 YallaFood</span>
+            <span>La plateforme tunisienne qui rassemble les bonnes saveurs.</span>
+        </footer>
+    </main>
+</div>
+</body>
+</html>

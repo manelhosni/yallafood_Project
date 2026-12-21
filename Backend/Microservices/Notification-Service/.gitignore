@@ -1,5 +1,12 @@
 HELP.md
 target/
+data/
+.env
+.env.*
+!.env.example
+node_modules/
+coverage/
+logs/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/

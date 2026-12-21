@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 import java.util.List;
 
@@ -57,6 +59,17 @@ public class RestaurantController {
     @GetMapping
     public List<RestaurantResponse> getAll() {
         return restaurantRepository.findAll().stream().map(RestaurantController::toResponse).toList();
+    }
+
+    @GetMapping("/mine")
+    public List<RestaurantResponse> getMine(@AuthenticationPrincipal Jwt jwt) {
+        String email = jwt.getClaimAsString("email");
+        if (email == null || email.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "L’adresse e-mail du restaurateur est absente.");
+        }
+        return restaurantRepository.findAllByRestaurateurEmailIgnoreCase(email).stream()
+                .map(RestaurantController::toResponse)
+                .toList();
     }
 
     @GetMapping("/{id}")

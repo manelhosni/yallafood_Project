@@ -1,107 +1,98 @@
-# Docker : Menu-Service et Restaurant-Service
+# Docker Compose YallaFood
 
-Depuis `Backend`, le Compose local construit les quatre applications nécessaires :
-Eureka, la Gateway, Menu-Service et Restaurant-Service. PostgreSQL, MongoDB,
-RabbitMQ et Keycloak sont également démarrés. Les services partagent le réseau
-`yallafood-network` ; les conteneurs utilisent leurs noms DNS, pas `localhost`.
+`docker-compose.yml` est le Compose principal et démarre la pile locale complète. Exécuter les commandes depuis `Backend`. Ne pas le combiner avec les fichiers Keycloak-only ou Killer Coda : ils réutilisent certains noms de conteneurs, ports et volumes.
 
-## Préparer la configuration
-
-`docker-compose.yml` lit automatiquement `Backend/.env`. Ce fichier doit déjà
-contenir `KEYCLOAK_ADMIN` et `KEYCLOAK_ADMIN_PASSWORD` (voir
-`keycloak/.env.example`). Pour publier les images, ajoutez aussi votre identifiant
-Docker Hub :
-
-```dotenv
-DOCKERHUB_USERNAME=votre-identifiant-dockerhub
-```
-
-Les autres variables ont des valeurs de développement par défaut. Vous pouvez
-les surcharger dans `.env` : `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`,
-`RABBITMQ_USERNAME` et `RABBITMQ_PASSWORD`. Changez ces valeurs avant tout
-déploiement partagé ou de production.
-
-## Lancer et vérifier en local
+## Configuration et démarrage
 
 ```powershell
-cd Backend
-docker compose up -d --build
-docker compose ps
-docker compose logs -f eureka-server menu-service restaurant-service api-gateway
+Set-Location Backend
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Ouvrez Eureka à <http://localhost:8761>. Après le démarrage des services, la
-Gateway est disponible sur <http://localhost:8087>, Menu-Service sur
-<http://localhost:8085> et Restaurant-Service sur <http://localhost:8082>.
-Keycloak est accessible sur <http://localhost:8089>. L'interface RabbitMQ est
-sur <http://localhost:15672>.
+Ne pas remplacer un `.env` existant : fusionner les variables manquantes depuis `.env.example`. Renseigner les valeurs locales de `DB_PASSWORD`, `RABBITMQ_PASSWORD`, `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_DASHBOARD_CLIENT_SECRET`, `MYSQL_PASSWORD` et `MYSQL_ROOT_PASSWORD`. Le secret Dashboard doit correspondre au client `yallafood-dashboard` du realm importé. `.env` est ignoré par Git.
 
-La Gateway et les microservices s'enregistrent avec
-`EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/` et
-`EUREKA_INSTANCE_PREFERIPADDRESS=true`. Restaurant-Service reçoit
-`DB_HOST=postgres`, le nom de base et ses identifiants ; Menu-Service reçoit
-`SPRING_DATA_MONGODB_URI=mongodb://mongodb:27017/MenuDB`. Les deux services
-utilisent `RABBITMQ_HOST=rabbitmq`. L'issuer Keycloak reste
-`http://localhost:8089/realms/yallafood` pour correspondre aux jetons ; la
-récupération des clés JWK depuis les conteneurs passe par
-`http://keycloak:8080/realms/yallafood/protocol/openid-connect/certs`.
+```powershell
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+docker compose logs -f
+```
 
-## Publier sur Docker Hub
+### Restaurant-Service depuis IntelliJ
 
-Définissez `DOCKERHUB_USERNAME` dans `.env` avec votre compte, puis :
+Spring Boot ne charge pas automatiquement `Backend/.env` lors d'un lancement IntelliJ. Dans **Run/Debug Configurations > Environment variables**, renseigner `DB_HOST=localhost`, `DB_PORT=5432`, `DB_NAME=restaurant_db`, `DB_USERNAME=postgres`, `DB_PASSWORD` avec la valeur locale de `Backend/.env`, et `SPRING_JPA_HIBERNATE_DDL_AUTO=update`. Garder la configuration Run/Debug locale (ne pas la partager ni la stocker comme fichier de projet) pour ne pas versionner le mot de passe. Docker Compose fournit ces paramètres au conteneur et utilise `postgres` comme hôte PostgreSQL interne.
+
+Des JVM locales peuvent occuper les ports 8081, 8082, 8084, 8085 et 8761. `.env.example` propose donc des ports hôte distincts (18081, 18082, 18084, 18085 et 18761), sans modifier les ports internes des conteneurs. Si `.env` existe déjà, fusionner aussi ces variables depuis `.env.example` ; elles évitent les conflits lors des redémarrages.
+
+```powershell
+Set-Location Backend
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+```
+
+Les variables de ports ne changent que les ports hôte; les communications inter-conteneurs gardent les ports des services, par exemple `http://eureka-server:8761/eureka/`. `API-Gateway` et Admin Dashboard restent sur leurs ports hôte attendus 8087 et 8090. MySQL est publié sur 3307 pour éviter le conflit local du port 3306; il reste sur `mysql:3306` dans Docker. Notification-Service utilise TLS vérifié. Au premier démarrage, `mysql-certs-init` prépare le volume CA monté en lecture seule par le service.
+
+## Arrêt, reconstruction et diagnostic
+
+```powershell
+docker compose down
+docker compose build --no-cache
+docker compose logs -f config-server eureka-server api-gateway
+docker compose ps
+```
+
+`docker compose down` conserve les volumes. Ne pas ajouter `-v` sauf si la suppression des données PostgreSQL, MongoDB, MySQL, RabbitMQ et Keycloak est explicitement voulue. `mysql-certs-init` est un service ponctuel qui se termine après avoir préparé le volume de certificats.
+
+## Services et URLs
+
+| Service | URL/port hôte | Adresse interne |
+|---|---|---|
+| Config Server | `http://localhost:8888` | `http://config-server:8888` |
+| Eureka | `http://localhost:18761` | `http://eureka-server:8761/eureka/` |
+| API Gateway | `http://localhost:8087` | `http://api-gateway:8087` |
+| Commande-Service | `http://localhost:18081` | `http://commande-service:8081` |
+| Restaurant-Service | `http://localhost:18082` | `http://restaurant-service:8082` |
+| Livraison-Service | `http://localhost:18084` | `http://livraison-service:8084` |
+| Menu-Service | `http://localhost:18085` | `http://menu-service:8085` |
+| Notification-Service | `http://localhost:18088` | `http://notification-service:8088` |
+| Admin Dashboard | `http://localhost:8090` | `http://admin-dashboard:8090` |
+| Keycloak | `http://localhost:8089` | `http://keycloak:8080` |
+| RabbitMQ AMQP / Management | `localhost:5672` / `http://localhost:15672` | `rabbitmq:5672` |
+| PostgreSQL | `localhost:5432` | `postgres:5432` |
+| MongoDB | `localhost:27017` | `mongodb:27017` |
+| MySQL | `localhost:3307` | `mysql:3306` |
+
+Keycloak conserve l'issuer public `http://localhost:8089/realms/yallafood`; les resource servers Spring utilisent `http://keycloak:8080/...` pour les JWK. Admin Dashboard garde l'issuer public, avec les endpoints token, user-info et JWK internes. Notification-Service s'inscrit à Eureka par son intégration REST Node et annonce son IP de conteneur; il n'utilise pas Spring Cloud Config Client.
+
+Vérifications Config Server :
+
+- `http://localhost:8888/actuator/health`
+- `http://localhost:8888/COMMANDE-SERVICE/default`
+- `http://localhost:8888/API-GATEWAY/default`
+
+La Gateway expose l'interface Swagger agrégée à `http://localhost:8087/swagger-ui.html` et les spécifications OpenAPI suivantes :
+
+- `http://localhost:8087/v3/api-docs/commande-service`
+- `http://localhost:8087/v3/api-docs/restaurant-service`
+- `http://localhost:8087/v3/api-docs/menu-service`
+- `http://localhost:8087/v3/api-docs/livraison-service`
+- `http://localhost:8087/v3/api-docs/notification-service`
+
+Admin Dashboard n'a pas de dépendance OpenAPI. Aucun module `UTILISATEUR-SERVICE` n'existe dans le projet.
+
+## Images et variantes Compose
+
+Pour publier les images applicatives, définir `DOCKERHUB_USERNAME`, puis :
 
 ```powershell
 docker login
 docker compose build
-docker compose push eureka-server api-gateway menu-service restaurant-service
+docker compose push config-server eureka-server api-gateway commande-service restaurant-service menu-service livraison-service notification-service admin-dashboard
 ```
 
-Les quatre images publiées portent le tag `1.0` :
-`<compte>/eureka-server:1.0`, `<compte>/api-gateway:1.0`,
-`<compte>/menu-service:1.0` et `<compte>/restaurant-service:1.0`.
-La liste explicite de services évite de tenter de publier les images des bases
-de données ou des composants tiers.
+`docker-compose.keycloak.yml` sert uniquement à démarrer Keycloak isolément. `docker-compose.killer-coda.yml` est la variante historique préconstruite et ne représente pas la pile locale complète. Ne pas les lancer simultanément avec le Compose principal.
 
-## Tester sur KillerCoda
+## Persistance et readiness
 
-Copiez `docker-compose.killer-coda.yml` et le fichier
-`keycloak/yallafood-realm.json` sur KillerCoda, en conservant ce dernier dans le
-sous-dossier `keycloak`. Le Compose ne contient aucune instruction `build` : il
-ne fait que télécharger les images publiées.
-Remplacez `yallafood` dans les références d'images par votre identifiant Docker
-Hub, ou fournissez `DOCKERHUB_USERNAME` dans l'environnement. Pour un essai
-éphémère, Keycloak utilise `admin` / `admin` si aucune variable admin n'est
-fournie ; définissez des identifiants appropriés hors d'un environnement de
-démonstration.
-
-```bash
-docker login
-docker compose -f docker-compose.killer-coda.yml up -d
-docker ps
-```
-
-Dans KillerCoda, ouvrez **Traffic / Ports** et vérifiez le port `8761` pour
-afficher Eureka. Les services et leurs dépendances restent sur le même réseau
-Compose, même si les ports des bases ne sont pas utilisés depuis le navigateur.
-
-## Diagnostiquer les erreurs courantes
-
-- **Port déjà utilisé** : `docker compose ps` et
-  `Get-NetTCPConnection -LocalPort 8761` (ou le port signalé) permettent
-  d'identifier le conflit sur Windows. Arrêtez le processus concerné ou changez
-  la partie hôte du mapping, par exemple `8762:8761`.
-- **Base ou RabbitMQ pas encore prêt** : consultez
-  `docker compose ps` puis `docker compose logs postgres mongodb rabbitmq`.
-  Les applications attendent l'état `healthy` de leur dépendance ; si elle reste
-  en échec, corrigez ses variables, puis relancez
-  `docker compose up -d`.
-- **Service absent d'Eureka** : vérifiez
-  `docker compose logs eureka-server menu-service restaurant-service`, puis
-  confirmez que `EUREKA_CLIENT_SERVICEURL_DEFAULTZONE` pointe vers
-  `http://eureka-server:8761/eureka/` et que les applications partagent le
-  réseau Compose.
-- **401 à la Gateway** : une route protégée nécessite un jeton Keycloak valide.
-  Vérifiez le realm `yallafood`, l'issuer du jeton
-  (`http://localhost:8089/realms/yallafood`) et la disponibilité de Keycloak.
-  Un 401 indique une authentification absente/invalide ; un 403 indique un rôle
-  insuffisant. Les routes explicitement publiques peuvent répondre sans jeton.
+PostgreSQL, MongoDB, MySQL, RabbitMQ et Keycloak utilisent des volumes nommés. Les healthchecks sont définis pour ces bases, RabbitMQ, Keycloak, Eureka, Config Server et les services applicatifs disposant d'Actuator. Admin Dashboard ne dépend pas d'Actuator; Docker ne lui rapporte donc pas d'état de santé. Commande conserve H2 mémoire; Restaurant utilise PostgreSQL; Menu utilise MongoDB; le POM Livraison ne déclare pas de base; Notification utilise MySQL `notification_db`.

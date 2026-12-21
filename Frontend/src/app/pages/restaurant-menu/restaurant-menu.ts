@@ -125,11 +125,29 @@ export class RestaurantMenuComponent implements OnInit {
         const existing = this.cartService.cart();
         const nextQuantities: Record<string, number> = {};
         if (existing?.r === data.restaurant.nom) {
-          for (const item of existing.items) {
-            const dish = data.menus
-              .flatMap((menu) => menu.categories.flatMap((category) => category.plats))
-              .find((candidate) => candidate.disponible && candidate.nom === item.n);
-            if (dish) nextQuantities[dish.id] = item.q;
+          const availableDishes = data.menus.flatMap((menu) =>
+            menu.categories.flatMap((category) => category.plats.filter((dish) => dish.disponible))
+          );
+          const identifiedItems = existing.items.map((item) => {
+            const matches = availableDishes.filter((dish) =>
+              item.platId ? dish.id === item.platId : dish.nom === item.n
+            );
+            const dish = matches.length === 1 ? matches[0] : undefined;
+            if (!dish) return null;
+
+            nextQuantities[dish.id] = item.q;
+            return { n: dish.nom, p: dish.prix, q: item.q, platId: dish.id };
+          });
+          const cartItems: CartItem[] = [];
+          for (const item of identifiedItems) {
+            if (item) cartItems.push(item);
+          }
+          if (cartItems.length === existing.items.length) {
+            this.cartService.setRestaurantCart(
+              data.restaurant.nom,
+              cartItems,
+              data.restaurant.id
+            );
           }
         }
         this.quantities.set(nextQuantities);
@@ -212,8 +230,9 @@ export class RestaurantMenuComponent implements OnInit {
       n: entry.name,
       p: entry.price,
       q: entry.qty,
+      platId: entry.id,
     }));
-    this.cartService.setRestaurantCart(restaurant.nom, items);
+    this.cartService.setRestaurantCart(restaurant.nom, items, restaurant.id);
   }
 
   private errorMessage(error: unknown): string {

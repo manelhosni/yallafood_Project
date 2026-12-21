@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { CheckoutComponent } from './pages/checkout/checkout';
 import { HomeComponent } from './pages/home/home';
 import { LoginComponent } from './pages/login/login';
+import { OrdersComponent } from './pages/orders/orders';
 import { ProfileComponent } from './pages/profile/profile';
 import { RestaurantMenuComponent } from './pages/restaurant-menu/restaurant-menu';
 import { RestaurantsComponent } from './pages/restaurants/restaurants';
@@ -41,6 +42,13 @@ export const routes: Routes = [
     data: { showTopbar: false, footer: 'yf', roles: ['CLIENT'] },
   },
   {
+    path: 'orders',
+    component: OrdersComponent,
+    title: 'Commandes – YallaFood',
+    canActivate: [authGuard, roleGuard],
+    data: { showTopbar: false, footer: 'yf', roles: ['CLIENT', 'RESTAURATEUR', 'ADMIN'] },
+  },
+  {
     path: 'login',
     component: LoginComponent,
     title: 'Connexion – YallaFood',
@@ -54,11 +62,18 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
+    path: 'tracking/:id',
+    component: TrackingComponent,
+    title: 'Suivi de commande – YallaFood',
+    canActivate: [authGuard, roleGuard],
+    data: { showTopbar: false, footer: 'yf', roles: ['CLIENT', 'RESTAURATEUR', 'ADMIN'] },
+  },
+  {
     path: 'tracking',
     component: TrackingComponent,
     title: 'Suivi de commande – YallaFood',
     canActivate: [authGuard, roleGuard],
-    data: { showTopbar: false, footer: 'yf', roles: ['CLIENT'] },
+    data: { showTopbar: false, footer: 'yf', roles: ['CLIENT', 'RESTAURATEUR', 'ADMIN'] },
   },
   { path: '**', redirectTo: '' },
 ];

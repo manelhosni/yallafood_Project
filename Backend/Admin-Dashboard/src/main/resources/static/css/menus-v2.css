@@ -9,16 +9,6 @@
 .menus-page .menu-card-heading .menu-kicker{display:none}
 .menus-page :focus-visible{outline:3px solid var(--saffron);outline-offset:2px}
 
-/* Bandeau : plats qui défilent, halos chauds */
-.menus-page .menu-hero{background:radial-gradient(circle at 15% 40%,rgba(200,23,30,.55),transparent 40%),radial-gradient(circle at 85% 70%,rgba(244,162,29,.3),transparent 38%),var(--ink);
-    background-size:160% 160%,160% 160%,auto;animation:v2Glow 14s ease-in-out infinite alternate,soft-rise .6s var(--ease) both;border-radius:26px}
-.menus-page .menu-hero::before{opacity:1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cg fill='none' stroke='%23F4A21D' stroke-opacity='.3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate(18 22) rotate(-12)'%3E%3Cpath d='M0 0Q22-8 44 0L22 46Z'/%3E%3Ccircle cx='14' cy='9' r='4'/%3E%3Ccircle cx='30' cy='11' r='3'/%3E%3Ccircle cx='22' cy='26' r='3.5'/%3E%3C/g%3E%3Cg transform='translate(115 18) rotate(8)'%3E%3Cpath d='M0 14Q0 0 22 0Q44 0 44 14Z'/%3E%3Cpath d='M0 20H44M0 25q5 5 11 0t11 0 11 0 11 0'/%3E%3Cpath d='M0 31H44V35Q44 40 38 40H6Q0 40 0 35Z'/%3E%3C/g%3E%3Cg transform='translate(24 112) rotate(10)'%3E%3Cpath d='M2 0Q34 0 36 32Q37 46 22 50Q28 30 10 18Q2 13 2 0Z'/%3E%3Cpath d='M2 0Q0-9 8-12'/%3E%3C/g%3E%3Cg transform='translate(118 118) rotate(-6)'%3E%3Cpath d='M2 0H34L30 38H6Z'/%3E%3Cpath d='M4 12H32'/%3E%3Cpath d='M12-6q-4-6 0-12M24-6q-4-6 0-12'/%3E%3C/g%3E%3Cg transform='translate(84 78)'%3E%3Cellipse cx='12' cy='10' rx='14' ry='10' transform='rotate(-25 12 10)'/%3E%3Cpath d='M-2 4Q-6 2-4-2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") 0 0/200px 200px;
-    -webkit-mask-image:linear-gradient(100deg,transparent 5%,#000 55%);mask-image:linear-gradient(100deg,transparent 5%,#000 55%);animation:v2Drift 40s linear infinite}
-.menus-page .hero-tag{text-transform:none;letter-spacing:0;color:var(--saffron);font-weight:600}
-.menus-page .hero-copy strong{font-family:var(--f-display);font-weight:600}
-@keyframes v2Drift{to{background-position:200px 200px}}
-@keyframes v2Glow{to{background-position:100% 100%,0 0,0 0}}
-
 /* Cartes de menu */
 .menus-page .menu-card{scroll-margin-top:24px;background:#fff;border:1px solid var(--ln);border-radius:24px;box-shadow:0 1px 2px rgba(42,11,13,.05),0 10px 30px rgba(42,11,13,.06)}
 .menus-page .menu-card-heading{align-items:flex-start;gap:18px}
@@ -81,4 +71,3 @@
     .menus-page .menu-thumbnail{grid-row:auto;width:100%;height:170px;border-radius:85px 85px 18px 18px}
     .menus-page .menu-card-heading>div>:not(.menu-thumbnail){grid-column:1}
 }
-@media(prefers-reduced-motion:reduce){.menus-page .menu-hero,.menus-page .menu-hero::before{animation:none!important}}

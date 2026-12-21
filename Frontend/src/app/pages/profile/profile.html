@@ -53,35 +53,110 @@
               <small>68 / 100 points avant votre prochaine livraison offerte</small>
             </div>
             <div class="yf-card">
-              <h5>Mes commandes</h5>
-              <table class="yf-table">
-                <tr>
-                  <th>#</th>
-                  <th>Restaurant</th>
-                  <th>Total</th>
-                  <th>Statut</th>
-                </tr>
-                @if (orderService.lastOrder(); as ord) {
-                  <tr class="new">
-                    <td>{{ ord.id }}</td>
-                    <td>{{ ord.r }}</td>
-                    <td>{{ lastOrderTotal() }}</td>
-                    <td><a routerLink="/tracking" class="yf-chip hot">Suivre</a></td>
-                  </tr>
-                }
-                <tr>
-                  <td>YF-2048</td>
-                  <td>Dar Zargouni</td>
-                  <td>32 DT</td>
-                  <td><a routerLink="/tracking" class="yf-chip hot">Suivre</a></td>
-                </tr>
-                <tr>
-                  <td>YF-1990</td>
-                  <td>Pizza Carthage</td>
-                  <td>28 DT</td>
-                  <td><span class="yf-chip ok">Livrée</span></td>
-                </tr>
-              </table>
+              <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+                <h5 class="m-0">Mes commandes</h5>
+                <button
+                  type="button"
+                  class="btn-red"
+                  [disabled]="ordersLoading()"
+                  (click)="loadOrders(u.subject)"
+                >
+                  <i class="fas fa-rotate" [class.fa-spin]="ordersLoading()"></i> Actualiser
+                </button>
+              </div>
+              @if (orderActionMessage()) {
+                <div class="alert alert-success" role="status">{{ orderActionMessage() }}</div>
+              }
+              @if (ordersError()) {
+                <div class="alert alert-danger" role="alert">{{ ordersError() }}</div>
+              }
+              @if (ordersLoading()) {
+                <p class="text-muted" role="status">Chargement de vos commandes…</p>
+              } @else if (!ordersError() && clientOrders().length === 0) {
+                <p class="text-muted mb-0">Vous n’avez pas encore de commande.</p>
+              } @else if (clientOrders().length > 0) {
+                <div class="table-responsive">
+                  <table class="yf-table">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>Restaurant</th>
+                        <th>Total</th>
+                        <th>Date</th>
+                        <th>Statut</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (order of clientOrders(); track order.id) {
+                        <tr>
+                          <td>{{ order.id }}</td>
+                          <td>#{{ order.restaurantId }}</td>
+                          <td>{{ order.montantTotal | number:'1.2-2' }} DT</td>
+                          <td>{{ order.dateCommande | date:'short' }}</td>
+                          <td><span class="yf-chip hot">{{ order.statut }}</span></td>
+                          <td>
+                            <div class="d-flex flex-wrap gap-1">
+                              <a [routerLink]="['/tracking', order.id]" class="yf-chip hot">Suivre</a>
+                              <button
+                                type="button"
+                                class="btn-red"
+                                (click)="toggleOrderDetails(order.id)"
+                                [disabled]="detailsLoading()"
+                              >Détails</button>
+                              @if (canCancel(order.statut)) {
+                                <button
+                                  type="button"
+                                  class="btn-red"
+                                  style="background:var(--dark)"
+                                  [disabled]="cancellingOrderId() !== null"
+                                  (click)="cancelOrder(order)"
+                                >
+                                  @if (cancellingOrderId() === order.id) {
+                                    Annulation…
+                                  } @else {
+                                    Annuler
+                                  }
+                                </button>
+                              }
+                            </div>
+                          </td>
+                        </tr>
+                        @if (detailsOrderId() === order.id) {
+                          <tr>
+                            <td colspan="6">
+                              @if (detailsLoading()) {
+                                <p class="text-muted" role="status">Chargement des détails…</p>
+                              }
+                              @if (detailsError()) {
+                                <p class="text-danger" role="alert">{{ detailsError() }}</p>
+                              }
+                              @if (selectedOrder(); as details) {
+                                <p><b>Mode :</b> {{ details.mode }}</p>
+                                <p><b>Adresse :</b> {{ details.adresseLivraison || 'Non renseignée' }}</p>
+                                <p><b>Statut :</b> {{ details.statut }}</p>
+                                <ul class="mb-2">
+                                  @for (line of details.lignesCommande; track line.id) {
+                                    <li>
+                                      Plat {{ line.platId }} · {{ line.quantite }} ×
+                                      {{ line.prix | number:'1.2-2' }} DT =
+                                      {{ line.sousTotal | number:'1.2-2' }} DT
+                                    </li>
+                                  }
+                                </ul>
+                                <p class="mb-0">
+                                  Frais de livraison : {{ details.fraisLivraison | number:'1.2-2' }} DT
+                                  · Total : <b>{{ details.montantTotal | number:'1.2-2' }} DT</b>
+                                </p>
+                              }
+                            </td>
+                          </tr>
+                        }
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
             </div>
           </div>
 

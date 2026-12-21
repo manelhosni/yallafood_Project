@@ -70,6 +70,11 @@ export class AuthService {
       this.state.set(null);
       return;
     }
+    const subject = token.sub;
+    if (!subject) {
+      this.state.set(null);
+      return;
+    }
 
     const roles = this.keycloak.realmAccess?.roles ?? [];
     const role: UserRole = roles.includes('ADMIN')
@@ -81,6 +86,7 @@ export class AuthService {
           : 'CLIENT';
 
     this.state.set({
+      subject,
       name: token['name'] ?? token['preferred_username'] ?? 'Utilisateur YallaFood',
       email: token['email'] ?? '',
       phone: '',

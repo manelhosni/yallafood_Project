@@ -8,8 +8,16 @@ import com.yallafood.admindashboard.dto.CategorieAdminDto;
 import com.yallafood.admindashboard.dto.MenuAdminDto;
 import com.yallafood.admindashboard.dto.MenuAdminView;
 import com.yallafood.admindashboard.dto.PlatAdminDto;
+import com.yallafood.admindashboard.dto.CommandeAdminDto;
+import com.yallafood.admindashboard.dto.CommandeRequestAdminDto;
+import com.yallafood.admindashboard.dto.LigneCommandeAdminDto;
+import com.yallafood.admindashboard.dto.NotificationAdminDto;
+import com.yallafood.admindashboard.dto.NotificationRequestAdminDto;
 import com.yallafood.admindashboard.service.RestaurantAdminService;
 import com.yallafood.admindashboard.service.MenuAdminService;
+import com.yallafood.admindashboard.service.CommandeAdminService;
+import com.yallafood.admindashboard.service.NotificationAdminService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -19,6 +27,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.time.LocalTime;
+import java.time.Instant;
+import java.math.BigDecimal;
 import java.util.List;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -48,6 +58,20 @@ class DashboardControllerTests {
 
     @MockBean
     private MenuAdminService menuAdminService;
+
+    @MockBean
+    private CommandeAdminService commandeAdminService;
+
+    @MockBean
+    private NotificationAdminService notificationAdminService;
+
+    @BeforeEach
+    void givenEmptyOrderAndNotificationLists() {
+        when(commandeAdminService.getOrders()).thenReturn(List.of());
+        when(notificationAdminService.getAll()).thenReturn(List.of());
+        when(restaurantService.getRestaurants()).thenReturn(List.of());
+        when(menuAdminService.getMenus(null, null, null)).thenReturn(List.of());
+    }
 
     @Test
     void dashboardPageRendersAdminOverview() throws Exception {
@@ -79,6 +103,9 @@ class DashboardControllerTests {
         mockMvc.perform(get("/menus"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Menus & plats")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("LE CATALOGUE EN DIRECT")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Votre carte, vivante et appétissante.")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("🥘")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Menu tunisien")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Image du menu Menu tunisien")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Entrées")))
@@ -430,6 +457,199 @@ class DashboardControllerTests {
         org.junit.jupiter.api.Assertions.assertEquals(
                 LocalTime.of(23, 15), formCaptor.getValue().getHoraireFermeture());
         verify(restaurantService).delete(1);
+    }
+
+    @Test
+    void rendersRealOrdersAndUsesPendingCountInSidebar() throws Exception {
+        when(commandeAdminService.getOrders()).thenReturn(List.of(
+                new CommandeAdminDto(
+                        42L, "client-123", 7, "LIVRAISON", "Tunis", new BigDecimal("3.000"),
+                        List.of(new LigneCommandeAdminDto(
+                                1L, "dish-1", 2, new BigDecimal("10.000"), new BigDecimal("20.000"))),
+                        new BigDecimal("23.000"), Instant.parse("2026-12-20T12:30:00Z"), "EN_ATTENTE")));
+
+        mockMvc.perform(get("/commandes"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Gestion des commandes")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("SUIVI EN DIRECT")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Vos commandes, suivies en temps réel.")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("🛵")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Client #client-123")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Restaurant #7")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Changer le statut")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "data-order-delete-modal")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Supprimer la commande ?")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Êtes-vous sûr de vouloir supprimer cette commande ? Cette action est irréversible.")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Oui, supprimer")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("return confirm("))))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("#42")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("class=\"nav-count\">1</span>")));
+    }
+
+    @Test
+    void rendersOrderCreateFormWithLiveRestaurantAndMenuOptions() throws Exception {
+        when(restaurantService.getRestaurants()).thenReturn(List.of(
+                new RestaurantSummary(7, "Chez Yalla", "Tunis", "123",
+                        LocalTime.of(9, 0), LocalTime.of(22, 0), 1, true)));
+        when(menuAdminService.getMenus(null, null, null)).thenReturn(List.of(
+                new MenuAdminDto("menu-1", 7, "Menu du jour", null, "ACTIF", null)));
+        when(menuAdminService.getMenuDetails("menu-1")).thenReturn(new MenuAdminView(
+                new MenuAdminDto("menu-1", 7, "Menu du jour", null, "ACTIF", null),
+                List.of(new CategorieAdminDto(
+                        "category-1", null, "Plats", 0,
+                        List.of(new PlatAdminDto(
+                                "dish-1", "category-1", "Brik", "Brik à l'œuf", 4.5,
+                                null, true, 10, null))))));
+
+        mockMvc.perform(get("/commandes").param("nouveau", "true"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Nouvelle commande")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Chez Yalla")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Brik")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("id=\"order-line-template\"")));
+    }
+
+    @Test
+    void rendersUniqueOrderTrackingAndReadOnlyNotifications() throws Exception {
+        when(notificationAdminService.getAll()).thenReturn(List.of(
+                new NotificationAdminDto(
+                        "55", null, "SUIVI_ADMIN", "Suivi de commande",
+                        "Commande #42 : ACCEPTEE.", "42",
+                        Instant.parse("2026-12-20T12:30:00Z"), false, "NON_LU", "ACCEPTED",
+                        Instant.parse("2026-12-20T12:30:00Z"))));
+        when(commandeAdminService.getOrders()).thenReturn(List.of(
+                new CommandeAdminDto(
+                        42L, "client-123", 7, "LIVRAISON", "Tunis", new BigDecimal("3.000"),
+                        List.of(), new BigDecimal("13.000"),
+                        Instant.parse("2026-12-20T12:30:00Z"), "ACCEPTEE")));
+
+        mockMvc.perform(get("/notifications"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Commandes suivies")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("SUIVI AUTOMATIQUE DES COMMANDES")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Chaque commande, suivie au fil du parcours.")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("🔔")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("#42")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("client-123")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Restaurant #7")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Acceptée")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Créer la notification"))));
+    }
+
+    @Test
+    void notificationPageDoesNotExposeManualCreationOrMutationActions() throws Exception {
+        mockMvc.perform(get("/notifications").param("nouveau", "true"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Nouvelle notification"))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Destinataire (identifiant client)"))))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"statut\"")));
+    }
+
+    @Test
+    void createsOrderFromAdminForm() throws Exception {
+        mockMvc.perform(post("/commandes").with(csrf())
+                        .param("clientId", "client-123")
+                        .param("restaurantId", "7")
+                        .param("mode", "LIVRAISON")
+                        .param("adresseLivraison", "Rue de Tunis")
+                        .param("lignesCommande[0].platId", "dish-1")
+                        .param("lignesCommande[0].quantite", "2"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/commandes"));
+
+        ArgumentCaptor<CommandeRequestAdminDto> request = forClass(CommandeRequestAdminDto.class);
+        verify(commandeAdminService).create(request.capture());
+        org.junit.jupiter.api.Assertions.assertEquals("client-123", request.getValue().clientId());
+        org.junit.jupiter.api.Assertions.assertEquals(7, request.getValue().restaurantId());
+        org.junit.jupiter.api.Assertions.assertEquals("3.00", request.getValue().fraisLivraison().toPlainString());
+        org.junit.jupiter.api.Assertions.assertEquals("dish-1",
+                request.getValue().lignesCommande().get(0).platId());
+    }
+
+    @Test
+    void updatesOrderDetailsFromAdminForm() throws Exception {
+        when(commandeAdminService.getOrders()).thenReturn(List.of(
+                new CommandeAdminDto(
+                        42L, "client-123", 7, "LIVRAISON", "Rue actuelle", new BigDecimal("3.000"),
+                        List.of(new LigneCommandeAdminDto(
+                                1L, "dish-1", 1, new BigDecimal("10.000"), new BigDecimal("10.000"))),
+                        new BigDecimal("13.000"), Instant.parse("2026-12-20T12:30:00Z"), "EN_ATTENTE")));
+
+        mockMvc.perform(post("/commandes/42/modifier").with(csrf())
+                        .param("clientId", "client-123")
+                        .param("restaurantId", "7")
+                        .param("mode", "LIVRAISON")
+                        .param("adresseLivraison", "Nouvelle adresse")
+                        .param("statut", "EN_ATTENTE")
+                        .param("lignesCommande[0].platId", "dish-1")
+                        .param("lignesCommande[0].quantite", "2"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/commandes"));
+
+        verify(commandeAdminService).update(
+                org.mockito.ArgumentMatchers.eq(42L), any(CommandeRequestAdminDto.class));
+    }
+
+    @Test
+    void manualNotificationCreationEndpointIsNotExposed() throws Exception {
+        mockMvc.perform(post("/notifications").with(csrf())
+                        .param("userId", "client-123")
+                        .param("type", "COMMANDE_CONFIRMEE")
+                        .param("titre", "Commande confirmée")
+                        .param("message", "Votre commande est acceptée.")
+                        .param("referenceId", "42"))
+                .andExpect(status().isMethodNotAllowed());
+    }
+
+    @Test
+    void manualNotificationUpdateEndpointIsNotExposed() throws Exception {
+        mockMvc.perform(post("/notifications/55/update").with(csrf())
+                        .param("userId", "client-123")
+                        .param("type", "COMMANDE_CONFIRMEE")
+                        .param("titre", "Commande prête")
+                        .param("message", "Votre commande est prête.")
+                        .param("referenceId", "42"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deletesOrderFromAdminAction() throws Exception {
+        mockMvc.perform(post("/commandes/42/delete").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/commandes"));
+
+        verify(commandeAdminService).delete(42L);
+    }
+
+    @Test
+    void postsStatusChangeToTheOrderService() throws Exception {
+        mockMvc.perform(post("/commandes/42/statut").with(csrf())
+                        .param("statut", "ACCEPTEE"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/commandes"));
+
+        verify(commandeAdminService).updateStatus(42L, "ACCEPTEE");
+    }
+
+    @Test
+    void rendersOrdersUnavailableStateWithoutFailingThePage() throws Exception {
+        when(commandeAdminService.getOrders()).thenThrow(
+                new org.springframework.web.client.ResourceAccessException("gateway offline"));
+
+        mockMvc.perform(get("/commandes"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Commande-Service.")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Aucune commande pour le moment."))));
     }
 
     private void givenRestaurantData() {

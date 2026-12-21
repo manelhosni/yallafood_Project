@@ -64,15 +64,23 @@ services:
     command: start-dev --import-realm
     restart: unless-stopped
     environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?Set KEYCLOAK_ADMIN in Backend/.env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in Backend/.env}
       KC_HTTP_PORT: 8080
       KC_HOSTNAME: http://localhost:8089
+      KC_HEALTH_ENABLED: "true"
     ports:
       - "8089:8080"
     volumes:
       - ./keycloak/yallafood-realm.json:/opt/keycloak/data/import/yallafood-realm.json:ro
+      - ./keycloak/healthcheck.sh:/opt/keycloak/healthcheck.sh:ro
       - keycloak-data:/opt/keycloak/data
+    healthcheck:
+      test: ["CMD", "bash", "/opt/keycloak/healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 90s
     networks:
       - yallafood-network
 
@@ -82,6 +90,23 @@ services:
     restart: unless-stopped
     ports:
       - "8761:8761"
+    environment:
+      CONFIG_SERVER_URI: http://config-server:8888
+    depends_on:
+      config-server:
+        condition: service_healthy
+    networks:
+      - yallafood-network
+
+  config-server:
+    image: ${DOCKERHUB_USERNAME:-yallafood}/config-server:1.0
+    build:
+      context: .
+      dockerfile: Config-Server/Dockerfile
+    container_name: yallafood-config-server
+    restart: unless-stopped
+    ports:
+      - "8888:8888"
     networks:
       - yallafood-network
 
@@ -92,6 +117,7 @@ services:
     ports:
       - "8082:8082"
     environment:
+      CONFIG_SERVER_URI: http://config-server:8888
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
       EUREKA_INSTANCE_PREFERIPADDRESS: "true"
       KEYCLOAK_ISSUER_URI: http://localhost:8089/realms/yallafood
@@ -106,6 +132,8 @@ services:
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-yallafood}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-yallafood-local}
     depends_on:
+      config-server:
+        condition: service_healthy
       eureka-server:
         condition: service_started
       postgres:
@@ -122,6 +150,7 @@ services:
     ports:
       - "8085:8085"
     environment:
+      CONFIG_SERVER_URI: http://config-server:8888
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
       EUREKA_INSTANCE_PREFERIPADDRESS: "true"
       KEYCLOAK_ISSUER_URI: http://localhost:8089/realms/yallafood
@@ -132,6 +161,8 @@ services:
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-yallafood}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-yallafood-local}
     depends_on:
+      config-server:
+        condition: service_healthy
       eureka-server:
         condition: service_started
       mongodb:
@@ -148,11 +179,14 @@ services:
     ports:
       - "8087:8087"
     environment:
+      CONFIG_SERVER_URI: http://config-server:8888
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
       EUREKA_INSTANCE_PREFERIPADDRESS: "true"
       KEYCLOAK_ISSUER_URI: http://localhost:8089/realms/yallafood
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/yallafood/protocol/openid-connect/certs
     depends_on:
+      config-server:
+        condition: service_healthy
       eureka-server:
         condition: service_started
     networks:

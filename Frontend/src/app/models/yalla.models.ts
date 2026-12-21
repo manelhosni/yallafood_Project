@@ -71,19 +71,104 @@ export interface CartItem {
   n: string;
   p: number;
   q: number;
+  platId?: string;
 }
 
 export interface Cart {
   r: string;
+  restaurantId?: number;
   items: CartItem[];
 }
 
 export interface UserProfile {
+  subject: string;
   name: string;
   email: string;
   phone: string;
   address?: string;
   role: UserRole;
+}
+
+export type CommandeMode = 'LIVRAISON' | 'A_EMPORTER';
+
+export type CommandeStatus =
+  | 'EN_ATTENTE'
+  | 'ACCEPTEE'
+  | 'EN_PREPARATION'
+  | 'PRETE'
+  | 'EN_LIVRAISON'
+  | 'LIVREE'
+  | 'ANNULEE';
+
+export interface CommandeLineRequest {
+  platId: string;
+  quantite: number;
+}
+
+export interface CommandeRequest {
+  clientId: string;
+  restaurantId: number;
+  mode: CommandeMode;
+  adresseLivraison: string;
+  fraisLivraison: number;
+  lignesCommande: CommandeLineRequest[];
+}
+
+export interface CommandeLineResponse {
+  id: number;
+  platId: string;
+  quantite: number;
+  prix: number;
+  sousTotal: number;
+}
+
+export interface Order {
+  id: number;
+  clientId: string;
+  restaurantId: number;
+  mode: CommandeMode;
+  adresseLivraison: string | null;
+  fraisLivraison: number;
+  lignesCommande: CommandeLineResponse[];
+  montantTotal: number;
+  dateCommande: string;
+  statut: CommandeStatus;
+}
+
+export type CommandeResponse = Order;
+
+export interface Notification {
+  id: string;
+  recipientRole: UserRole;
+  recipientId: string | null;
+  orderId: string | null;
+  userId: string | null;
+  type: string;
+  titre: string;
+  message: string;
+  statutCommande: CommandeStatus | null;
+  createdAt: string;
+  updatedAt: string;
+  referenceId: string | null;
+  dateCreation: string;
+  lu: boolean;
+  statut: string;
+  status: string;
+  receivedAt: string;
+}
+
+export type NotificationRecord = Notification;
+
+export interface NotificationPage {
+  content: Notification[];
+  totalElements: number;
+  totalPages: number;
+  size: number;
+  number: number;
+  numberOfElements: number;
+  first: boolean;
+  last: boolean;
+  empty: boolean;
 }
 
 export interface OrderRecord {

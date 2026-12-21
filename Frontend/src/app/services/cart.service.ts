@@ -19,8 +19,8 @@ export class CartService {
     return c.items.reduce((sum, item) => sum + item.p * item.q, 0);
   });
 
-  setRestaurantCart(restaurantName: string, items: CartItem[]): void {
-    const next: Cart = { r: restaurantName, items };
+  setRestaurantCart(restaurantName: string, items: CartItem[], restaurantId?: number): void {
+    const next: Cart = { r: restaurantName, restaurantId, items };
     this.state.set(next);
     this.persist(next);
   }

@@ -43,5 +43,6 @@ class RestaurantSecurityTests {
                                  "horaireOuverture":"09:00","horaireFermeture":"22:00","idRestaurateur":1}
                                 """))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(get("/restaurants/mine")).andExpect(status().isForbidden());
     }
 }

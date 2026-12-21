@@ -24,4 +24,18 @@ class CommandeEventPublisherTests {
                 eq("Commande validée : restaurantId=1, menuId=2"),
                 any(org.springframework.amqp.core.MessagePostProcessor.class));
     }
+
+    @Test
+    void publishesRealCommandeConfirmationUsingExistingRoutingKey() {
+        RabbitTemplate rabbitTemplate = mock(RabbitTemplate.class);
+        CommandeEventPublisher publisher = new CommandeEventPublisher(rabbitTemplate);
+
+        publisher.publishOrderValidated(42L, "client-1", 3, java.util.List.of("plat-a", "plat-b"));
+
+        verify(rabbitTemplate).convertAndSend(
+                eq(RabbitMQConfiguration.EVENTS_EXCHANGE),
+                eq("commande.validated"),
+                eq("COMMANDE_STATUT=ACCEPTEE, commandeId=42, clientId=client-1, restaurantId=3, platIds=plat-a,plat-b"),
+                any(org.springframework.amqp.core.MessagePostProcessor.class));
+    }
 }

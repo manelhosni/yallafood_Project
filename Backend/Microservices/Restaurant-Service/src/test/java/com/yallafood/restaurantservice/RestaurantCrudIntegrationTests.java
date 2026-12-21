@@ -10,6 +10,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -19,6 +20,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -63,6 +65,11 @@ class RestaurantCrudIntegrationTests {
                 .andExpect(jsonPath("$[0].horaireOuverture").value("00:00:00"))
                 .andExpect(jsonPath("$[0].horaireFermeture").value("23:59:00"))
                 .andExpect(jsonPath("$[0].disponible").isBoolean());
+        mockMvc.perform(get("/restaurants/mine")
+                        .with(jwt().jwt(token -> token.claim("email", "maryem@example.com"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_RESTAURATEUR"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(restaurantId));
         mockMvc.perform(put("/restaurants/{id}", restaurantId)
                         .contentType("application/json")
                         .content("""

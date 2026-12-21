@@ -1,29 +1,43 @@
-import { Injectable, signal } from '@angular/core';
-import { OrderRecord } from '../models/yalla.models';
-
-const STORAGE_KEY = 'yfOrder';
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+import { CommandeRequest, CommandeResponse, CommandeStatus } from '../models/yalla.models';
+import { API_BASE_URL } from './api.config';
 
 @Injectable({ providedIn: 'root' })
 export class OrderService {
-  private readonly state = signal<OrderRecord | null>(this.readFromStorage());
+  private readonly http = inject(HttpClient);
 
-  readonly lastOrder = this.state.asReadonly();
-
-  saveOrder(order: OrderRecord): void {
-    this.state.set(order);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(order));
-    } catch {
-      // Ignore storage errors
-    }
+  create(request: CommandeRequest, idempotencyKey: string): Observable<CommandeResponse> {
+    return this.http.post<CommandeResponse>(`${API_BASE_URL}/commandes`, request, {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    });
   }
 
-  private readFromStorage(): OrderRecord | null {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as OrderRecord) : null;
-    } catch {
-      return null;
-    }
+  listForClient(clientId: string): Observable<CommandeResponse[]> {
+    return this.http.get<CommandeResponse[]>(
+      `${API_BASE_URL}/commandes/client/${encodeURIComponent(clientId)}`
+    );
   }
+
+  listForRestaurateur(): Observable<CommandeResponse[]> {
+    return this.http.get<CommandeResponse[]>(`${API_BASE_URL}/commandes/restaurateur`);
+  }
+
+  listAll(): Observable<CommandeResponse[]> {
+    return this.http.get<CommandeResponse[]>(`${API_BASE_URL}/commandes`);
+  }
+
+  getById(id: number): Observable<CommandeResponse> {
+    return this.http.get<CommandeResponse>(`${API_BASE_URL}/commandes/${id}`);
+  }
+
+  update(id: number, request: CommandeRequest): Observable<CommandeResponse> {
+    return this.http.put<CommandeResponse>(`${API_BASE_URL}/commandes/${id}`, request);
+  }
+
+  updateStatus(id: number, statut: CommandeStatus): Observable<CommandeResponse> {
+    return this.http.put<CommandeResponse>(`${API_BASE_URL}/commandes/${id}/statut`, { statut });
+  }
+
 }

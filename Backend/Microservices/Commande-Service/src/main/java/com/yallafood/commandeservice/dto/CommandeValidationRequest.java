@@ -5,5 +5,5 @@ import jakarta.validation.constraints.Positive;
 
 public record CommandeValidationRequest(
         @NotNull @Positive Integer restaurantId,
-        @NotNull @Positive Integer menuId) {
+        @NotNull @jakarta.validation.constraints.NotBlank String menuId) {
 }

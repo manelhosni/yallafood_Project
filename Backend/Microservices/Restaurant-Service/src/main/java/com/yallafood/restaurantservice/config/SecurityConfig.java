@@ -28,6 +28,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health/**", "/actuator/info", "/v3/api-docs/**",
                                 "/swagger-ui.html", "/swagger-ui/**", "/webjars/**")
                         .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/restaurants/mine").hasRole("RESTAURATEUR")
                         .requestMatchers(HttpMethod.GET, "/restaurants/**").permitAll()
                         .requestMatchers("/restaurants/**").hasAnyRole("ADMIN", "RESTAURATEUR")
                         .requestMatchers("/restaurateurs/**").hasRole("ADMIN")

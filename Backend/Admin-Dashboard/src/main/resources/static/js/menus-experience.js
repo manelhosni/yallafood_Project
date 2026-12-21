@@ -144,6 +144,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const targets = { menus: cards.length, categories: categories.length, plats: plats.length, dispo: Math.round(ratio * 100) };
 
     const countUp = (el, target) => {
+        if (typeof target === 'string') { el.textContent = target; return; }
         if (reduced || target === 0) { el.textContent = fmt.format(target); return; }
         const t0 = performance.now(), dur = 1400;
         const tick = (now) => {
@@ -156,8 +157,18 @@ document.addEventListener('DOMContentLoaded', () => {
     const heroStats = $('.hero-stats');
     if (heroStats) {
         const run = () => {
-            $$('[data-stat]', heroStats).forEach((el) => countUp(el, targets[el.dataset.stat] ?? 0));
-            $('[data-stat-ring]', heroStats)?.style.setProperty('--ring', ratio);
+            $$('[data-stat], [data-stat-target]', heroStats).forEach((el) => {
+                const target = el.dataset.statTarget != null
+                    ? (el.dataset.statTarget === '—' ? '—' : Number(el.dataset.statTarget))
+                    : (targets[el.dataset.stat] ?? 0);
+                countUp(el, target);
+            });
+            const ring = $('[data-stat-ring]', heroStats);
+            if (ring) {
+                const configuredRatio = ring.dataset.statRatio;
+                const ringRatio = configuredRatio == null ? ratio : Number(configuredRatio);
+                ring.style.setProperty('--ring', Number.isFinite(ringRatio) ? Math.min(1, Math.max(0, ringRatio)) : 0);
+            }
         };
         if ('IntersectionObserver' in window && !reduced) {
             const io = new IntersectionObserver((entries, o) => {
