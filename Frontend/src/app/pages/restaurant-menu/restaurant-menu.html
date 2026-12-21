@@ -1,0 +1,140 @@
+<section class="yf-hero2">
+  <div class="container">
+    <a class="back-link" routerLink="/restaurants"><i class="fas fa-arrow-left"></i> Restaurants</a>
+    @if (restaurant(); as selectedRestaurant) {
+      <h1 class="htitle mt-3">{{ selectedRestaurant.nom }}</h1>
+      <p class="mb-0"><i class="fas fa-location-dot me-2"></i>{{ selectedRestaurant.adresse }}</p>
+      <div class="hero-meta">
+      <span class="yf-chip" [class.ok]="selectedRestaurant.disponible" [class.hot]="!selectedRestaurant.disponible">
+        {{ selectedRestaurant.disponible ? 'Ouvert' : 'Fermé' }}
+      </span>
+        @if (selectedRestaurant.telephone) {
+          <span class="yf-chip"><i class="fas fa-phone me-1"></i>{{ selectedRestaurant.telephone }}</span>
+        }
+      </div>
+    }
+  </div>
+</section>
+<section class="py-4">
+  <div class="container">
+    @if (loading()) {
+      <p class="text-center text-muted" role="status">Chargement du menu…</p>
+    } @else if (error()) {
+      <div class="alert alert-danger" role="alert">{{ error() }}</div>
+    } @else if (menus().length === 0) {
+      <div class="yf-card text-center">
+        <h2 class="h4">Aucun menu disponible</h2>
+        <p class="mb-0">Ce restaurant n’a pas encore publié de menu.</p>
+      </div>
+    } @else {
+      <div class="row g-4">
+        <div class="col-lg-8">
+          <div id="cats" class="mb-3">
+            @for (category of categories(); track category) {
+              <button
+                type="button"
+                class="cat"
+                [class.on]="activeCategory() === category"
+                (click)="selectCategory(category)"
+              >{{ category }}</button>
+            }
+          </div>
+
+          @for (menu of menus(); track menu.menu.id) {
+            <section class="menu-block mb-5" [attr.aria-labelledby]="'menu-' + menu.menu.id">
+              @if (menu.menu.imageUrl) {
+                <img
+                  class="img-fluid rounded mb-3 menu-cover"
+                  [src]="imageForMenu(menu)"
+                  [alt]="'Image du menu ' + menu.menu.nom"
+                  loading="lazy"
+                  (error)="onMenuImageError($event)"
+                />
+              }
+              <h2 class="h3" [id]="'menu-' + menu.menu.id">{{ menu.menu.nom }}</h2>
+              @if (menu.menu.description) {
+                <p class="text-muted">{{ menu.menu.description }}</p>
+              }
+              @for (category of visibleCategories(menu.categories); track category.categorie.id) {
+                <h3 class="cat-title">{{ category.categorie.nom }}</h3>
+                <div class="row g-3">
+                  @for (dish of category.plats; track dish.id) {
+                    <div class="col-12">
+                      <article class="yf-card dish">
+                        <img [src]="imageForDish(dish)" [alt]="'Image de ' + dish.nom" loading="lazy" (error)="onDishImageError($event)" />
+                        <div class="dish-body">
+                          <div class="dish-head">
+                            <h4>{{ dish.nom }}</h4>
+                            <span class="dish-dots" aria-hidden="true"></span>
+                            <b class="dish-price">{{ dish.prix.toFixed(2) }} TND</b>
+                          </div>
+                          @if (dish.description) {
+                            <p class="text-muted">{{ dish.description }}</p>
+                          }
+                          @if (dish.allergenes) {
+                            <small class="text-muted">Allergènes : {{ dish.allergenes }}</small>
+                          }
+                          <div class="dish-foot">
+                            <button
+                              type="button"
+                              class="dish-add"
+                              [disabled]="!restaurant()?.disponible"
+                              [attr.aria-label]="'Ajouter ' + dish.nom + ' au panier'"
+                              (click)="addDish(dish)"
+                            >+</button>
+                          </div>
+                        </div>
+                      </article>
+                    </div>
+                  }
+                </div>
+              }
+            </section>
+          }
+          @if (!restaurant()?.disponible) {
+            <p class="text-danger" role="status">Ce restaurant est fermé ; les commandes sont désactivées.</p>
+          }
+        </div>
+
+        <aside class="col-lg-4">
+          <div class="yf-card cart" [class.shake]="shakeActive()">
+            <h2 class="h4">
+              <i class="fas fa-bag-shopping text-danger"></i> Mon panier
+              <span class="yf-chip hot" [class.bump]="bumpActive()">{{ totalCount() }}</span>
+            </h2>
+            <ul class="list-unstyled my-3">
+              @if (cartEntries().length === 0) {
+                <li class="text-muted">Panier vide</li>
+              } @else {
+                @for (item of cartEntries(); track item.id) {
+                  <li>
+                    <span>{{ item.qty }}× {{ item.name }}</span>
+                    <b>{{ item.lineTotal.toFixed(2) }} TND</b>
+                  </li>
+                }
+              }
+            </ul>
+            <div class="cart-total d-flex justify-content-between mb-3">
+              <b>Total</b>
+              <b>{{ totalAmount().toFixed(2) }} TND</b>
+            </div>
+            <div class="d-flex gap-2">
+              <button
+                type="button"
+                class="btn-red cart-clear"
+                (click)="clearCart()"
+              >
+                <i class="fas fa-trash"></i> Vider
+              </button>
+              <a
+                class="btn-red cart-go flex-fill justify-content-center"
+                routerLink="/checkout"
+                (click)="goToCheckout($event)"
+              >Commander</a>
+            </div>
+          </div>
+        </aside>
+      </div>
+    }
+  </div>
+</section>

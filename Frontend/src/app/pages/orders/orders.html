@@ -1,0 +1,127 @@
+<section class="yf-hero2">
+  <div class="container text-center" data-aos="fade-up">
+    <h1 class="htitle" style="font-size:2.8rem">
+      {{ auth.user()?.role === 'RESTAURATEUR' ? 'Commandes du restaurant' : 'Mes commandes' }}
+    </h1>
+    <p class="hdesc mx-auto">Retrouvez les commandes et leur évolution en temps réel.</p>
+  </div>
+</section>
+
+<section class="py-5">
+  <div class="container">
+    @if (errorMessage()) {
+      <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
+    }
+    @if (successMessage()) {
+      <div class="alert alert-success" role="status">{{ successMessage() }}</div>
+    }
+    @if (loading()) {
+      <p class="text-center text-muted" role="status">Chargement des commandes…</p>
+    } @else {
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3"><div class="yf-card text-center"><small>Total</small><div class="h3 mb-0">{{ statistics().total }}</div></div></div>
+        <div class="col-6 col-lg-3"><div class="yf-card text-center"><small>En attente</small><div class="h3 mb-0">{{ statistics().waiting }}</div></div></div>
+        <div class="col-6 col-lg-3"><div class="yf-card text-center"><small>En cours</small><div class="h3 mb-0">{{ statistics().active }}</div></div></div>
+        <div class="col-6 col-lg-3"><div class="yf-card text-center"><small>Livrées</small><div class="h3 mb-0">{{ statistics().delivered }}</div></div></div>
+      </div>
+
+      <div class="yf-card mb-4">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-6">
+            <label class="form-label" for="order-search">Rechercher</label>
+            <input id="order-search" class="form-control" type="search" placeholder="N° de commande, restaurant, client…"
+              [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" name="orderSearch" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="order-status">Statut</label>
+            <select id="order-status" class="form-select" [ngModel]="statusFilter()"
+              (ngModelChange)="statusFilter.set($event)" name="orderStatus">
+              <option value="">Tous les statuts</option>
+              @for (status of statuses; track status.value) {
+                <option [value]="status.value">{{ status.label }}</option>
+              }
+            </select>
+          </div>
+          <div class="col-md-2">
+            <button type="button" class="btn-red w-100 justify-content-center" [disabled]="refreshing()" (click)="refresh()">
+              <i class="fas fa-rotate" [class.fa-spin]="refreshing()"></i> Actualiser
+            </button>
+          </div>
+        </div>
+      </div>
+
+      @if (filteredOrders().length === 0) {
+        <div class="yf-card text-center">
+          <i class="fas fa-receipt text-danger fa-2x mb-3"></i>
+          <h2 class="h4">{{ orders().length ? 'Aucun résultat' : 'Aucune commande' }}</h2>
+          <p class="mb-3">{{ orders().length ? 'Modifiez vos filtres de recherche.' : 'Vos commandes apparaîtront ici après leur création.' }}</p>
+          @if (!orders().length && auth.user()?.role === 'CLIENT') {
+            <a class="btn-red" routerLink="/restaurants">Découvrir les restaurants</a>
+          }
+        </div>
+      } @else {
+        <div class="row g-4">
+          @for (order of filteredOrders(); track order.id) {
+            <div class="col-12">
+              <article class="yf-card order-card">
+                <header class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+                  <div>
+                    <h2 class="h5 mb-1">Commande #{{ order.id }}</h2>
+                    <small class="text-muted">{{ order.dateCommande | date:'medium' }} · Restaurant #{{ order.restaurantId }}</small>
+                    @if (auth.user()?.role === 'ADMIN') {
+                      <small class="d-block text-muted">Client : {{ order.clientId }}</small>
+                    }
+                  </div>
+                  <span [class]="'status-badge ' + statusClass(order.statut)">{{ statusLabel(order.statut) }}</span>
+                </header>
+
+                <ul class="list-unstyled mb-3">
+                  @for (line of order.lignesCommande; track line.id) {
+                    <li class="order-line d-flex justify-content-between align-items-center gap-2 py-2">
+                      <span>{{ line.quantite }} × plat {{ line.platId }}</span>
+                      <span class="text-nowrap">{{ line.sousTotal.toFixed(2) }} TND</span>
+                      @if (editingOrderId() === order.id) {
+                        <input class="form-control" style="max-width:6rem" type="number" min="0"
+                          [ngModel]="draftQuantities()[line.id]" (ngModelChange)="setDraftQuantity(line.id, $event)"
+                          [name]="'quantity-' + order.id + '-' + line.id" [attr.aria-label]="'Quantité plat ' + line.platId" />
+                      }
+                    </li>
+                  }
+                </ul>
+
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                  <div class="text-muted small">
+                    {{ order.mode }} @if (order.adresseLivraison) { · {{ order.adresseLivraison }} }
+                  </div>
+                  <strong class="text-danger">Total : {{ order.montantTotal.toFixed(2) }} TND</strong>
+                </div>
+
+                <footer class="order-actions d-flex flex-wrap gap-2">
+                  <a class="btn-red" [routerLink]="['/tracking', order.id]">Détails</a>
+                  @if (canEdit(order) && editingOrderId() !== order.id) {
+                    <button class="btn-red" type="button" (click)="startEditing(order)">Modifier les quantités</button>
+                  }
+                  @if (editingOrderId() === order.id) {
+                    <button class="btn-red" type="button" [disabled]="workingOrderId() === order.id" (click)="saveEdit(order)">Enregistrer</button>
+                    <button class="btn-red" type="button" (click)="cancelEditing()">Annuler les changements</button>
+                  }
+                  @if (canCancel(order)) {
+                    <button class="btn-red" type="button" [disabled]="workingOrderId() === order.id"
+                      (click)="changeStatus(order, 'ANNULEE')">Annuler la commande</button>
+                  }
+                  @for (nextStatus of nextStatuses(order); track nextStatus) {
+                    <button class="btn-red" type="button" [disabled]="workingOrderId() === order.id"
+                      (click)="changeStatus(order, nextStatus)">
+                      @if (nextStatus === 'ACCEPTEE') { Accepter }
+                      @else { {{ statusLabel(nextStatus) }} }
+                    </button>
+                  }
+                </footer>
+              </article>
+            </div>
+          }
+        </div>
+      }
+    }
+  </div>
+</section>

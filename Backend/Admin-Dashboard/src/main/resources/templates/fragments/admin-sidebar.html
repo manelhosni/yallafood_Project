@@ -1,0 +1,56 @@
+<aside class="sidebar" xmlns:th="http://www.thymeleaf.org" th:fragment="adminSidebar">
+    <a class="brand" th:href="@{/}" aria-label="YallaFood administration">
+        <img class="brand-logo" th:src="@{/img/logo.png}" alt="YallaFood">
+        <span class="brand-mark">YF</span>
+        <small class="brand-caption">ESPACE ADMIN</small>
+    </a>
+
+    <div class="nav-label">MENU PRINCIPAL</div>
+    <nav class="navigation" aria-label="Navigation principale">
+        <a class="nav-item" th:href="@{/#overview}"
+           th:classappend="${activePage == 'dashboard'} ? ' active' : ''">
+            <span class="nav-icon">01</span>Vue d'ensemble
+        </a>
+        <a class="nav-item" th:href="@{/#restaurants}">
+            <span class="nav-icon">02</span>Restaurants
+        </a>
+        <a class="nav-item" th:href="@{/menus}"
+           th:classappend="${activePage == 'menus'} ? ' active' : ''">
+            <span class="nav-icon">03</span>Menus &amp; plats
+        </a>
+        <a class="nav-item" th:href="@{/commandes}"
+           th:classappend="${activePage == 'commandes'} ? ' active' : ''"
+           th:attr="aria-current=${activePage == 'commandes'} ? 'page' : null">
+            <span class="nav-icon">04</span>Commandes
+            <span class="nav-count" th:if="${pendingOrderCount != null and pendingOrderCount > 0}"
+                  th:text="${pendingOrderCount}">0</span>
+        </a>
+        <a class="nav-item" th:href="@{/#deliveries}">
+            <span class="nav-icon">05</span>Livraisons
+        </a>
+        <a class="nav-item" th:href="@{/notifications}"
+           th:classappend="${activePage == 'notifications'} ? ' active' : ''"
+           th:attr="aria-current=${activePage == 'notifications'} ? 'page' : null">
+            <span class="nav-icon">06</span>Notifications
+        </a>
+    </nav>
+
+    <div class="nav-label services-label">PLATEFORME</div>
+    <a class="nav-item" th:href="@{/#services}">
+        <span class="nav-icon">07</span>Microservices
+    </a>
+
+    <div class="sidebar-bottom">
+        <div class="help-card">
+            <span class="help-icon">?</span>
+            <strong>Besoin d'aide ?</strong>
+            <p>Consultez le centre d'assistance YallaFood.</p>
+            <a th:href="@{/#help}">Centre d'aide <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="admin-profile">
+            <div class="avatar">AD</div>
+            <div><strong>Admin YallaFood</strong><small>Administrateur</small></div>
+            <span class="profile-more">···</span>
+        </div>
+    </div>
+</aside>

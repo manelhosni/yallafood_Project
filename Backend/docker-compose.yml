@@ -1,0 +1,399 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: yallafood-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-restaurant_db}
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in Backend/.env}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_NAME:-restaurant_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - yallafood-network
+
+  mongodb:
+    image: mongo:7
+    container_name: yallafood-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - yallafood-network
+
+  mysql-certs-init:
+    image: alpine:3.20
+    command: ["sh", "-c", "chown 999:999 /mysql-certs"]
+    volumes:
+      - mysql-certs:/mysql-certs
+    network_mode: none
+    restart: "no"
+
+  mysql:
+    image: mysql:8.4
+    container_name: yallafood-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-notification_db}
+      MYSQL_USER: ${MYSQL_USER:-notification_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in Backend/.env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in Backend/.env}
+    ports:
+      - "${MYSQL_HOST_PORT:-3307}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - mysql-certs:/mysql-certs
+      - ./mysql/init/10-copy-ca.sh:/docker-entrypoint-initdb.d/10-copy-ca.sh:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - mysqladmin ping --host=127.0.0.1 --user=root --password="$$MYSQL_ROOT_PASSWORD" --silent && test -s /mysql-certs/ca.pem
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    depends_on:
+      mysql-certs-init:
+        condition: service_completed_successfully
+    networks:
+      - yallafood-network
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: yallafood-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-yallafood}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in Backend/.env}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - yallafood-network
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.2.5
+    container_name: yallafood-keycloak
+    command: start-dev --import-realm
+    restart: unless-stopped
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?Set KEYCLOAK_ADMIN in Backend/.env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in Backend/.env}
+      KC_HTTP_PORT: 8080
+      KC_HOSTNAME: http://localhost:8089
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "8089:8080"
+    volumes:
+      - ./keycloak/yallafood-realm.json:/opt/keycloak/data/import/yallafood-realm.json:ro
+      - ./keycloak/healthcheck.sh:/opt/keycloak/healthcheck.sh:ro
+      - keycloak-data:/opt/keycloak/data
+    healthcheck:
+      test: ["CMD", "bash", "/opt/keycloak/healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 90s
+    networks:
+      - yallafood-network
+
+  eureka-server:
+    image: ${DOCKERHUB_USERNAME:-yallafood}/eureka-server:1.0
+    build:
+      context: .
+      dockerfile: Eureka-Server/Dockerfile
+    container_name: yallafood-eureka-server
+    restart: unless-stopped
+    ports:
+      - "${EUREKA_HOST_PORT:-8761}:8761"
+    environment:
+      CONFIG_SERVER_URI: http://config-server:8888
+    depends_on:
+      config-server:
+        condition: service_healthy
+    networks:
+      - yallafood-network
+
+  config-server:
+    image: ${DOCKERHUB_USERNAME:-yallafood}/config-server:1.0
+    build:
+      context: .
+      dockerfile: Config-Server/Dockerfile
+    container_name: yallafood-config-server
+    restart: unless-stopped
+    ports:
+      - "8888:8888"
+    networks:
+      - yallafood-network
+
+  commande-service:
+    image: ${DOCKERHUB_USERNAME:-yallafood}/commande-service:1.0
+    build:
+      context: .
+      dockerfile: Microservices/Commande-Service/Dockerfile
+    container_name: yallafood-commande-service
+    restart: unless-stopped
+    ports:
+      - "${COMMANDE_HOST_PORT:-8081}:8081"
+    environment:
+      CONFIG_SERVER_URI: http://config-server:8888
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+      EUREKA_INSTANCE_HOSTNAME: commande-service
+      KEYCLOAK_ISSUER_URI: http://localhost:8089/realms/yallafood
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/yallafood/protocol/openid-connect/certs
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-yallafood}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in Backend/.env}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    networks:
+      - yallafood-network
+
+  restaurant-service:
+    image: ${DOCKERHUB_USERNAME:-yallafood}/restaurant-service:1.0
+    build:
+      context: .
+      dockerfile: Microservices/Restaurant-Service/Dockerfile
+    container_name: yallafood-restaurant-service
+    restart: unless-stopped
+    ports:
+      - "${RESTAURANT_HOST_PORT:-8082}:8082"
+    environment:
+      CONFIG_SERVER_URI: http://config-server:8888
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+      KEYCLOAK_ISSUER_URI: http://localhost:8089/realms/yallafood
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/yallafood/protocol/openid-connect/certs
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-restaurant_db}
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in Backend/.env}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-yallafood}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in Backend/.env}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - yallafood-network
+
+  menu-service:
+    image: ${DOCKERHUB_USERNAME:-yallafood}/menu-service:1.0
+    build:
+      context: .
+      dockerfile: Microservices/Menu-Service/Dockerfile
+    container_name: yallafood-menu-service
+    restart: unless-stopped
+    ports:
+      - "${MENU_HOST_PORT:-8085}:8085"
+    environment:
+      CONFIG_SERVER_URI: http://config-server:8888
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+      KEYCLOAK_ISSUER_URI: http://localhost:8089/realms/yallafood
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/yallafood/protocol/openid-connect/certs
+      SPRING_DATA_MONGODB_URI: mongodb://mongodb:27017/MenuDB
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-yallafood}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in Backend/.env}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - yallafood-network
+
+  livraison-service:
+    image: ${DOCKERHUB_USERNAME:-yallafood}/livraison-service:1.0
+    build:
+      context: .
+      dockerfile: Microservices/Livraison-Service/Dockerfile
+    container_name: yallafood-livraison-service
+    restart: unless-stopped
+    ports:
+      - "${LIVRAISON_HOST_PORT:-8084}:8084"
+    environment:
+      CONFIG_SERVER_URI: http://config-server:8888
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+      EUREKA_INSTANCE_HOSTNAME: livraison-service
+      KEYCLOAK_ISSUER_URI: http://localhost:8089/realms/yallafood
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/yallafood/protocol/openid-connect/certs
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-yallafood}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in Backend/.env}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    networks:
+      - yallafood-network
+
+  notification-service:
+    image: ${DOCKERHUB_USERNAME:-yallafood}/notification-service:1.0
+    build:
+      context: ./Microservices/Notification-Service
+      dockerfile: Dockerfile
+    container_name: yallafood-notification-service
+    restart: unless-stopped
+    ports:
+      - "${NOTIFICATION_HOST_PORT:-8088}:8088"
+    environment:
+      NODE_ENV: production
+      PORT: 8088
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: ${MYSQL_USER:-notification_app}
+      DB_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in Backend/.env}
+      DB_NAME: ${MYSQL_DATABASE:-notification_db}
+      DB_CREATE_DATABASE: "false"
+      DB_SSL: "true"
+      DB_SSL_CA: /run/mysql-certs/ca.pem
+      RESTAURANT_SERVICE_URL: http://restaurant-service:8082
+      KEYCLOAK_ISSUER_URI: http://localhost:8089/realms/yallafood
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/yallafood/protocol/openid-connect/certs
+      RABBITMQ_ENABLED: "true"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-yallafood}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in Backend/.env}
+      EUREKA_ENABLED: "true"
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka
+      EUREKA_INSTANCE_HOSTNAME: notification-service
+    volumes:
+      - mysql-certs:/run/mysql-certs:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    networks:
+      - yallafood-network
+
+  api-gateway:
+    image: ${DOCKERHUB_USERNAME:-yallafood}/api-gateway:1.0
+    build:
+      context: .
+      dockerfile: API-Gateway/Dockerfile
+    container_name: yallafood-api-gateway
+    restart: unless-stopped
+    ports:
+      - "${API_GATEWAY_HOST_PORT:-8087}:8087"
+    environment:
+      CONFIG_SERVER_URI: http://config-server:8888
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+      KEYCLOAK_ISSUER_URI: http://localhost:8089/realms/yallafood
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/yallafood/protocol/openid-connect/certs
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    networks:
+      - yallafood-network
+
+  admin-dashboard:
+    image: ${DOCKERHUB_USERNAME:-yallafood}/admin-dashboard:1.0
+    build:
+      context: .
+      dockerfile: Admin-Dashboard/Dockerfile
+    container_name: yallafood-admin-dashboard
+    restart: unless-stopped
+    ports:
+      - "${ADMIN_DASHBOARD_HOST_PORT:-8090}:8090"
+    environment:
+      CONFIG_SERVER_URI: http://config-server:8888
+      API_GATEWAY_URL: http://api-gateway:8087
+      COMMANDE_SERVICE_URL: http://commande-service:8081
+      KEYCLOAK_ISSUER_URI: http://localhost:8089/realms/yallafood
+      KEYCLOAK_AUTHORIZATION_URI: http://localhost:8089/realms/yallafood/protocol/openid-connect/auth
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/yallafood/protocol/openid-connect/token
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/yallafood/protocol/openid-connect/certs
+      KEYCLOAK_USER_INFO_URI: http://keycloak:8080/realms/yallafood/protocol/openid-connect/userinfo
+      KEYCLOAK_DASHBOARD_CLIENT_SECRET: ${KEYCLOAK_DASHBOARD_CLIENT_SECRET:?Set KEYCLOAK_DASHBOARD_CLIENT_SECRET in Backend/.env}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      api-gateway:
+        condition: service_healthy
+    networks:
+      - yallafood-network
+
+volumes:
+  postgres-data:
+  mongodb-data:
+  mysql-data:
+  mysql-certs:
+  rabbitmq-data:
+  keycloak-data:
+
+networks:
+  yallafood-network:
+    driver: bridge

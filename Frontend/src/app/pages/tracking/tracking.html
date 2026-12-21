@@ -1,0 +1,73 @@
+<section class="yf-hero2">
+  <div class="container text-center" data-aos="fade-up">
+    <h1 class="htitle" style="font-size:2.8rem">Suivi de <span class="hl">commande</span></h1>
+    @if (order(); as currentOrder) {
+      <p class="hdesc mx-auto">
+        Commande #{{ currentOrder.id }} · statut <b>{{ currentOrder.statut }}</b>
+      </p>
+    }
+  </div>
+</section>
+<section class="py-5">
+  <div class="container">
+    @if (loading()) {
+      <p class="text-center text-muted" role="status">Chargement du suivi…</p>
+    } @else if (errorMessage()) {
+      <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
+      <button type="button" class="btn-red" (click)="refresh()">Réessayer</button>
+    } @else if (order(); as currentOrder) {
+      <div class="yf-card mb-4">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+          <div>
+            <h2 class="h4">Commande #{{ currentOrder.id }}</h2>
+            <p class="mb-1"><b>Statut :</b> {{ currentOrder.statut }}</p>
+            <p class="mb-0"><b>Passée le :</b> {{ currentOrder.dateCommande | date:'short' }}</p>
+          </div>
+          <button type="button" class="btn-red" [disabled]="loading()" (click)="refresh()">
+            <i class="fas fa-rotate"></i> Actualiser
+          </button>
+        </div>
+      </div>
+      @if (currentOrder.statut === 'ANNULEE') {
+        <div class="alert alert-warning" role="status">Commande {{ currentOrder.statut.toLowerCase() }}.</div>
+      } @else {
+        <div class="yf-card mb-4" id="track">
+          <div class="track">
+            <div class="line"></div>
+            <div class="fill" [style.width]="fillWidth()"></div>
+            <img class="mini" src="img/rider.png" alt="" [style.left]="riderLeft()" />
+          </div>
+          <div class="stp">
+            @for (step of steps; track step.status; let i = $index) {
+              <div [class.on]="isStepComplete(i)">
+                <i [class]="step.icon"></i>{{ step.label }}
+              </div>
+            }
+          </div>
+        </div>
+      }
+      <div class="yf-card">
+        <h3 class="h5">Détails</h3>
+        <p><b>Restaurant :</b> #{{ currentOrder.restaurantId }}</p>
+        <p><b>Mode :</b> {{ currentOrder.mode }}</p>
+        <p><b>Adresse de livraison :</b> {{ currentOrder.adresseLivraison || 'Non renseignée' }}</p>
+        <ul class="list-unstyled">
+          @for (line of currentOrder.lignesCommande; track line.id) {
+            <li class="d-flex justify-content-between py-2" style="border-bottom:1px dashed #f1d9bd">
+              <span>{{ line.quantite }} × plat {{ line.platId }}</span>
+              <span>{{ line.sousTotal.toFixed(2) }} DT</span>
+            </li>
+          }
+        </ul>
+        <p class="mb-1">Frais de livraison : {{ currentOrder.fraisLivraison.toFixed(2) }} DT</p>
+        <p class="mb-0"><b>Total : {{ currentOrder.montantTotal.toFixed(2) }} DT</b></p>
+      </div>
+    } @else {
+      <div class="yf-card text-center">
+        <h2 class="h4">Aucune commande à suivre</h2>
+        <p>Vos commandes apparaîtront ici après leur création.</p>
+        <a class="btn-red" routerLink="/restaurants">Voir les restaurants</a>
+      </div>
+    }
+  </div>
+</section>

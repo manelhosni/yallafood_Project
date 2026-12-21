@@ -1,0 +1,44 @@
+<section class="menu-hero" aria-label="Résumé de l'activité"
+         xmlns:th="http://www.thymeleaf.org"
+         th:fragment="hero(kicker,title,stat1Value,stat1Label,stat1Key,stat2Value,stat2Label,stat2Key,stat3Value,stat3Label,stat3Key,stat4Value,stat4Label,stat4Key,ringEnabled,ringRatio,emoji1,emoji2,emoji3,emoji4,emoji5,emoji6)">
+    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="hero-floaters" aria-hidden="true">
+        <span th:if="${emoji1 != null}" th:text="${emoji1}" data-depth="26"></span>
+        <span th:if="${emoji2 != null}" th:text="${emoji2}" data-depth="14"></span>
+        <span th:if="${emoji3 != null}" th:text="${emoji3}" data-depth="20"></span>
+        <span th:if="${emoji4 != null}" th:text="${emoji4}" data-depth="32"></span>
+        <span th:if="${emoji5 != null}" th:text="${emoji5}" data-depth="18"></span>
+        <span th:if="${emoji6 != null}" th:text="${emoji6}" data-depth="24"></span>
+    </div>
+    <div class="hero-copy">
+        <span class="hero-tag" th:text="${kicker}">SUIVI EN DIRECT</span>
+        <strong th:text="${title}">Votre activité, en direct.</strong>
+    </div>
+    <ul class="hero-stats">
+        <li>
+            <b th:if="${stat1Key != null}" th:attr="data-stat=${stat1Key}" th:text="${stat1Value}">0</b>
+            <b th:unless="${stat1Key != null}" th:attr="data-stat-target=${stat1Value}" th:text="${stat1Value}">0</b>
+            <span th:text="${stat1Label}">TOTAL</span>
+        </li>
+        <li>
+            <b th:if="${stat2Key != null}" th:attr="data-stat=${stat2Key}" th:text="${stat2Value}">0</b>
+            <b th:unless="${stat2Key != null}" th:attr="data-stat-target=${stat2Value}" th:text="${stat2Value}">0</b>
+            <span th:text="${stat2Label}">EN COURS</span>
+        </li>
+        <li>
+            <b th:if="${stat3Key != null}" th:attr="data-stat=${stat3Key}" th:text="${stat3Value}">0</b>
+            <b th:unless="${stat3Key != null}" th:attr="data-stat-target=${stat3Value}" th:text="${stat3Value}">0</b>
+            <span th:text="${stat3Label}">TERMINÉES</span>
+        </li>
+        <li th:classappend="${ringEnabled} ? ' hero-ring' : ''"
+            th:attr="data-stat-ring=${ringEnabled ? 'true' : null},data-stat-ratio=${ringRatio}">
+            <svg th:if="${ringEnabled}" viewBox="0 0 36 36" aria-hidden="true">
+                <circle class="ring-bg" cx="18" cy="18" r="15.5"/>
+                <circle class="ring-fg" cx="18" cy="18" r="15.5"/>
+            </svg>
+            <b th:if="${stat4Key != null}" th:attr="data-stat=${stat4Key}" th:text="${stat4Value}">0</b>
+            <b th:unless="${stat4Key != null}" th:attr="data-stat-target=${stat4Value}" th:text="${stat4Value}">0</b>
+            <span th:text="${stat4Label}">TOTAL</span>
+        </li>
+    </ul>
+</section>

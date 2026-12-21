@@ -1,0 +1,51 @@
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { forkJoin, map, Observable, switchMap } from 'rxjs';
+import { CompleteMenuRecord, MenuRecord } from '../models/yalla.models';
+import { API_BASE_URL } from './api.config';
+
+interface MenuListResponse {
+  menus: MenuRecord[];
+}
+
+interface CompleteMenuResponse {
+  menu: CompleteMenuRecord;
+}
+
+@Injectable({ providedIn: 'root' })
+export class MenuApiService {
+  private readonly http = inject(HttpClient);
+
+  dishImageUrl(imageUrl: string | null): string {
+    const path = imageUrl?.trim();
+    if (!path) return 'img/menu/1.jpg';
+
+    if (/^https?:\/\//i.test(path)) return path;
+    return `${API_BASE_URL}/${path.replace(/^\/+/, '')}`;
+  }
+
+  menuImageUrl(imageUrl: string | null): string {
+    return this.dishImageUrl(imageUrl);
+  }
+
+  getActiveMenusForRestaurant(restaurantId: number): Observable<CompleteMenuRecord[]> {
+    return this.http
+      .get<MenuListResponse>(`${API_BASE_URL}/menus`, { params: { restaurantId } })
+      .pipe(
+        map((response) =>
+          (response.menus ?? []).filter((menu) => menu.statut === 'ACTIF')
+        ),
+        switchMap((menus) =>
+          menus.length
+            ? forkJoin(
+                menus.map((menu) =>
+                  this.http
+                    .get<CompleteMenuResponse>(`${API_BASE_URL}/menus/${menu.id}/complet`)
+                    .pipe(map((response) => response.menu))
+                )
+              )
+            : [[]]
+        )
+      );
+  }
+}

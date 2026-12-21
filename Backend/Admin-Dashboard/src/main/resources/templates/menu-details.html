@@ -1,0 +1,121 @@
+<div class="menu-details" th:fragment="menuDetails">
+    <details class="add-dish">
+        <summary>Ajouter un plat</summary>
+        <form class="inline-form dish-edit-form" th:action="@{/menus/{menuId}/plats(menuId=${view.menu.id})}" method="post" enctype="multipart/form-data">
+            <label class="form-field"><span>Nom du plat</span><input name="nom" type="text" maxlength="150" placeholder="Ex. Couscous" required></label>
+            <label class="form-field"><span>Description</span><input name="description" type="text" maxlength="1000" placeholder="Description"></label>
+            <label class="form-field"><span>Prix (TND)</span><input name="prix" type="number" min="0.001" step="0.001" placeholder="12.500" required></label>
+            <label class="form-field"><span>Ordre d'affichage</span><input name="ordre" type="number" min="0" value="0" required></label>
+            <div class="image-upload-field" data-image-picker data-has-existing-image="false">
+                <label class="form-field">
+                    <span>Image du plat (facultatif)</span>
+                    <input name="image" type="file" accept="image/jpeg,image/png,image/webp" data-image-input>
+                </label>
+                <input type="hidden" name="removeImage" value="false" data-remove-image-flag>
+                <div class="image-preview-wrap">
+                    <img class="image-upload-preview" data-image-preview alt="Aperçu de l'image du plat" hidden>
+                    <button class="image-remove-button" type="button" data-remove-image aria-label="Supprimer l'image sélectionnée" title="Supprimer l'image" hidden>×</button>
+                </div>
+            </div>
+            <label class="form-field">
+                <span>Catégories du plat</span>
+                <select name="categorieIds" multiple size="4" required>
+                    <option th:each="availableCategory : ${categories}"
+                            th:value="${availableCategory.id}"
+                            th:text="${availableCategory.nom}">Catégorie</option>
+                </select>
+            </label>
+            <label class="form-field"><span>Préparation (minutes)</span><input name="tempsPreparation" type="number" min="0" value="0" required></label>
+            <label class="form-field"><span>Allergènes</span><input name="allergenes" type="text" maxlength="500" placeholder="Ex. gluten, lait"></label>
+            <label class="check-field"><input name="disponible" type="checkbox" value="true" checked> Disponible</label>
+            <button class="primary-button" type="submit">Créer le plat</button>
+        </form>
+    </details>
+
+    <p class="empty-state compact-empty" th:if="${view.categories.isEmpty()}">
+        Aucun plat dans ce menu. Ajoutez-en un ci-dessus.
+    </p>
+    <div class="category-list">
+        <div class="category-card" th:each="categorie : ${view.categories}">
+            <div class="category-heading">
+                <div>
+                    <span class="menu-kicker" th:text="'CATÉGORIE · ORDRE ' + ${categorie.ordre}">CATÉGORIE</span>
+                    <h4 th:text="${categorie.nom}">Catégorie</h4>
+                </div>
+            </div>
+            <div class="table-wrap restaurant-table-wrap" th:if="${!categorie.plats.isEmpty()}">
+                <table class="restaurant-table dish-table">
+                    <thead><tr><th>PLAT</th><th>PRIX</th><th>DISPONIBILITÉ</th><th>PRÉPARATION</th><th>ACTIONS</th></tr></thead>
+                    <tbody>
+                    <tr th:each="plat : ${categorie.plats}">
+                        <td>
+                            <img class="dish-thumbnail"
+                                 th:if="${plat.imageUrl != null and !#strings.isEmpty(plat.imageUrl)}"
+                                 th:src="${#strings.startsWith(plat.imageUrl, '/menus/plats/') ? '/plats/' + plat.id + '/image' : plat.imageUrl}"
+                                 th:alt="'Image de ' + ${plat.nom}"
+                                 loading="lazy"
+                                 onerror="this.hidden=true">
+                            <strong class="restaurant-name" th:text="${plat.nom}">Plat</strong>
+                            <small class="dish-description" th:text="${plat.description}">Description</small>
+                        </td>
+                        <td th:text="${plat.prixLabel()}">0,000 TND</td>
+                        <td><span class="menu-status" th:classappend="${plat.disponible ? ' status-active' : ' status-inactive'}" th:text="${plat.disponible ? 'Disponible' : 'Indisponible'}">Disponible</span></td>
+                        <td th:text="${plat.tempsPreparation + ' min'}">0 min</td>
+                        <td>
+                            <div class="row-actions">
+                                <details class="inline-editor">
+                                    <summary>Modifier</summary>
+                                    <form class="inline-form dish-edit-form" th:action="@{/menus/{menuId}/plats/{id}/update(menuId=${view.menu.id},id=${plat.id})}" method="post" enctype="multipart/form-data">
+                                        <label class="form-field"><span>Nom</span><input name="nom" type="text" maxlength="150" th:value="${plat.nom}" required></label>
+                                        <label class="form-field"><span>Description</span><input name="description" type="text" maxlength="1000" th:value="${plat.description}"></label>
+                                        <label class="form-field"><span>Prix (TND)</span><input name="prix" type="number" min="0.001" step="0.001" th:value="${plat.prix}" required></label>
+                                        <label class="form-field"><span>Ordre</span><input name="ordre" type="number" min="0" th:value="${plat.ordre}" required></label>
+                                        <div class="image-upload-field" data-image-picker
+                                             th:attr="data-has-existing-image=${plat.imageUrl != null and !#strings.isEmpty(plat.imageUrl)}">
+                                            <label class="form-field">
+                                                <span>Remplacer l'image (facultatif)</span>
+                                                <input name="image" type="file" accept="image/jpeg,image/png,image/webp" data-image-input>
+                                            </label>
+                                            <input type="hidden" name="removeImage" value="false" data-remove-image-flag>
+                                            <div class="image-preview-wrap">
+                                                <img class="image-upload-preview" data-image-preview
+                                                     th:if="${plat.imageUrl != null and !#strings.isEmpty(plat.imageUrl)}"
+                                                     th:src="${#strings.startsWith(plat.imageUrl, '/menus/plats/') ? '/plats/' + plat.id + '/image' : plat.imageUrl}"
+                                                     th:alt="'Image de ' + ${plat.nom}"
+                                                     onerror="this.hidden=true">
+                                                <img class="image-upload-preview" data-image-preview alt="Aperçu de l'image du plat" hidden
+                                                     th:unless="${plat.imageUrl != null and !#strings.isEmpty(plat.imageUrl)}">
+                                                <button class="image-remove-button" type="button" data-remove-image
+                                                        aria-label="Supprimer l'image du plat" title="Supprimer l'image"
+                                                        th:hidden="${plat.imageUrl == null or #strings.isEmpty(plat.imageUrl)}">×</button>
+                                            </div>
+                                        </div>
+                                        <label class="form-field">
+                                            <span>Catégories du plat</span>
+                                            <select name="categorieIds" multiple size="4" required>
+                                                <option th:each="availableCategory : ${categories}"
+                                                        th:value="${availableCategory.id}"
+                                                        th:selected="${plat.categorieIds.contains(availableCategory.id)}"
+                                                        th:text="${availableCategory.nom}">Catégorie</option>
+                                            </select>
+                                        </label>
+                                        <label class="form-field"><span>Préparation (minutes)</span><input name="tempsPreparation" type="number" min="0" th:value="${plat.tempsPreparation}" required></label>
+                                        <label class="form-field"><span>Allergènes</span><input name="allergenes" type="text" maxlength="500" th:value="${plat.allergenes}"></label>
+                                        <label class="check-field"><input name="disponible" type="checkbox" value="true" th:checked="${plat.disponible}"> Disponible</label>
+                                        <button class="primary-button" type="submit">Enregistrer</button>
+                                    </form>
+                                </details>
+                                <form th:action="@{/menus/{menuId}/plats/{id}/delete(menuId=${view.menu.id},id=${plat.id})}" method="post"
+                                      onsubmit="return confirm('Supprimer ce plat ?');">
+                                    <button class="action-button delete-action" type="submit">Supprimer</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="empty-state compact-empty" th:if="${categorie.plats.isEmpty()}">Aucun plat dans cette catégorie.</p>
+        </div>
+    </div>
+</div>
